@@ -448,6 +448,9 @@ class Repository(
     suspend fun healthDays(from: LocalDate, to: LocalDate): List<HealthDayEntity> =
         dao.healthDaysBetween(from.toString(), to.toString())
 
+    /** Последние [count] суток с показателями часов, свежие впереди. */
+    suspend fun lastHealthDays(count: Int): List<HealthDayEntity> = dao.lastHealthDays(count)
+
     suspend fun saveWatchActivities(activities: List<WatchActivityEntity>) = dao.upsertWatchActivities(activities)
 
     suspend fun saveDayCurves(curves: List<DayCurveEntity>, time: Long = now()) =

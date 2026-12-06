@@ -81,6 +81,8 @@ import com.sonnik.topower.ui.stats.StatsScreen
 import com.sonnik.topower.ui.templates.TemplateEditScreen
 import com.sonnik.topower.ui.workout.WorkoutHomeScreen
 import com.sonnik.topower.ui.workout.WorkoutScreen
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 
 val LocalRepository = staticCompositionLocalOf<Repository> { error("Repository is not provided") }
 val LocalAppSettings = staticCompositionLocalOf<AppSettings> { error("Settings are not provided") }
@@ -118,8 +120,12 @@ private fun tabFor(route: String?): Tab? = when {
     else -> null
 }
 
+/**
+ * Корень интерфейса. [openHealthDay] — сутки, которые просит показать виджет «Данные с часов»:
+ * при запуске приложения и пока оно открыто; открыв их, приложение сбрасывает запрос.
+ */
 @Composable
-fun AppRoot() {
+fun AppRoot(openHealthDay: MutableStateFlow<String?>? = null) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val pager = rememberPagerState(pageCount = { Tab.entries.size })
@@ -135,6 +141,15 @@ fun AppRoot() {
 
     // Двойное нажатие не должно открывать один и тот же экран дважды.
     fun open(route: String) = nav.navigate(route) { launchSingleTop = true }
+    // Виджет «Данные с часов» просит открыть показатели суток — при запуске приложения и пока оно открыто.
+    val pendingDay = openHealthDay?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(pendingDay) {
+        val day = pendingDay ?: return@LaunchedEffect
+        // При запуске навигация готова не сразу: ждём первого экрана, иначе переход бросает исключение.
+        nav.currentBackStackEntryFlow.first()
+        open(Routes.health(day))
+        openHealthDay?.let { it.value = null }
+    }
     val openSettings: () -> Unit = { open(Routes.SETTINGS) }
     WhatsNewOnUpdate(openChangelog = { open(Routes.CHANGELOG) })
     BodyTypeQuestion()

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Виджет «Данные с часов»: ряд показателей — две ячейки «подпись — значение». Текст как у виджета
+  мышц (13sp): подписи — притушенным цветом, значения — основным, полужирным. Без лишних отступов
+  шрифта (includeFontPadding): ряд — 15 sp и 2 dp, по этому размеру виджет считает, сколько рядов
+  помещается в его высоту (WatchWidget.rowsForHeight).
+-->
+<resources>
+
+    <style name="WidgetWatchRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingTop">2dp</item>
+    </style>
+
+    <style name="WidgetWatchCell">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingEnd">12dp</item>
+    </style>
+
+    <!-- Правая ячейка ряда: значение прижато к правому краю карточки. -->
+    <style name="WidgetWatchCellLast" parent="WidgetWatchCell">
+        <item name="android:paddingEnd">0dp</item>
+    </style>
+
+    <style name="WidgetWatchLabel">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/widget_text_secondary</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="WidgetWatchValue">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/widget_text</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

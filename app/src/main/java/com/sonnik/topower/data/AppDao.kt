@@ -315,6 +315,10 @@ interface AppDao {
     @Query("SELECT * FROM health_days WHERE date = :date")
     suspend fun healthDay(date: String): HealthDayEntity?
 
+    /** Последние сутки по дате (свежие впереди) — для виджета «Данные с часов». */
+    @Query("SELECT * FROM health_days ORDER BY date DESC LIMIT :limit")
+    suspend fun lastHealthDays(limit: Int): List<HealthDayEntity>
+
     @Upsert
     suspend fun upsertHealthDays(items: List<HealthDayEntity>)
 

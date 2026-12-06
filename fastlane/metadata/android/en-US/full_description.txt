@@ -16,7 +16,7 @@ A strength training log that needs no internet, ads, trackers or sign-up. All da
 <li>What each muscle does and every exercise for it</li>
 <li>Live countdown to full recovery and a 7-day volume mode</li>
 <li>Template readiness based on their muscles' recovery</li>
-<li>Configurable notifications and a home screen widget</li>
+<li>Configurable notifications and home screen widgets</li>
 </ul>
 
 <b>Statistics</b>

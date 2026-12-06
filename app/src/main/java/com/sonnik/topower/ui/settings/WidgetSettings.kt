@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.sonnik.topower.R
 import com.sonnik.topower.ui.common.SectionCard
 import com.sonnik.topower.widget.MuscleWidget
+import com.sonnik.topower.widget.WatchWidget
 import com.sonnik.topower.widget.WidgetLook
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -62,8 +63,18 @@ fun WidgetSettings() {
                 opacity = (it / WidgetLook.STEP).toInt() * WidgetLook.STEP
                 WidgetLook.setOpacity(context, opacity)
             },
-            onValueChangeFinished = { scope.launch(Dispatchers.IO) { MuscleWidget.refresh(context) } },
+            onValueChangeFinished = {
+                scope.launch(Dispatchers.IO) {
+                    MuscleWidget.refresh(context)
+                    WatchWidget.refresh(context)
+                }
+            },
             valueRange = 0f..100f,
+        )
+        Text(
+            stringResource(R.string.widget_hint_watch),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

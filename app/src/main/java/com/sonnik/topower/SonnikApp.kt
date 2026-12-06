@@ -17,6 +17,8 @@ import com.sonnik.topower.reminders.muscleStatuses
 import com.sonnik.topower.timer.RestTimer
 import com.sonnik.topower.updates.UpdateChecker
 import com.sonnik.topower.widget.MuscleWidget
+import com.sonnik.topower.widget.WatchWidget
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.CoroutineScope
@@ -73,5 +75,22 @@ class SonnikApp : Application() {
                     }
                 }
         }
+        // Виджет «Данные с часов» перерисовывается, когда синхронизация с Garmin или импорт копии
+        // меняют показатели. Первые данные включают его в списке виджетов.
+        appScope.launch {
+            repository.dao.observeHealthDays()
+                .collectLatest { days ->
+                    delay(300) // одна синхронизация записывает показатели много раз подряд
+                    if (days.isEmpty()) return@collectLatest
+                    val shown = days.takeLast(WatchWidget.DAYS)
+                    withContext(Dispatchers.Default) {
+                        WatchWidget.listInLauncher(this@SonnikApp)
+                        WatchWidget.update(this@SonnikApp, shown, garminSyncedAt())
+                    }
+                }
+        }
     }
+
+    /** Когда показатели последний раз получены с сервера; 0 — синхронизации в этой сборке нет. */
+    private fun garminSyncedAt(): Long = if (Flavor.GARMIN) garmin.state.value.lastSyncAt else 0L
 }

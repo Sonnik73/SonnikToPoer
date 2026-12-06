@@ -1,0 +1,3 @@
+• New “Watch data” home screen widget: readiness, sleep, resting heart rate, steps, stress, Body Battery and HRV at a glance
+• Same look and background transparency as the muscle widget; resizable, and tapping it opens the daily metrics
+• The widget appears in the widget list after the first sync with the watch; both widgets now have their own names in the list

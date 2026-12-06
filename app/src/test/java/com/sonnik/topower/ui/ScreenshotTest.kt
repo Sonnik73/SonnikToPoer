@@ -1,5 +1,6 @@
 package com.sonnik.topower.ui
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.hasScrollAction
@@ -52,6 +53,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import java.io.File
 import java.io.FileOutputStream
+import java.time.LocalDate
 
 /**
  * Снимает скриншоты основных экранов с тестовыми данными в app/build/screenshots —
@@ -408,6 +410,21 @@ class ScreenshotTest {
         waitText("Активность за день")
         listWith("Активность за день").performScrollToNode(hasText("Заряжено", substring = true))
         waitText("Заряжено", substring = true)
+    }
+
+    /** Виджет «Данные с часов» просит открыть показатели суток — приложение открывает их, даже если уже запущено. */
+    @Test fun widgetOpensTheDay() {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        inBackground { seedGarminData(app.repository, app.settings) }
+        tab("Stats")
+        waitText("Общая статистика")
+        // onNewIntent защищён — вызываем как его вызывает система, когда приложение уже открыто.
+        val onNewIntent = MainActivity::class.java.getDeclaredMethod("onNewIntent", Intent::class.java).apply { isAccessible = true }
+        compose.runOnUiThread {
+            val intent = Intent(compose.activity, MainActivity::class.java).putExtra(MainActivity.EXTRA_HEALTH_DAY, LocalDate.now().toString())
+            onNewIntent(compose.activity, intent)
+        }
+        waitText("Активность за день")
     }
 
     @Test fun statsWellness() = shoot("47-stats-wellness") {

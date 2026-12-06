@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Предпросмотр виджета «Данные с часов» в списке виджетов лаунчера (Android 12+): та же сетка
+  и те же стили, что в widget_watch, — с примерными числами. При добавлении виджета на стол
+  используется widget_watch без примерных чисел, чтобы они не мигали до первого обновления.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_bg" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/health_readiness"
+                    android:textColor="@color/widget_text"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/health_verdict_good"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:paddingStart="8dp"
+                android:text="@string/widget_watch_preview_score"
+                android:textColor="@color/widget_text"
+                android:textSize="30sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/WidgetWatchRow">
+
+            <LinearLayout style="@style/WidgetWatchCell">
+
+                <TextView
+                    style="@style/WidgetWatchLabel"
+                    android:text="@string/health_sleep" />
+
+                <TextView
+                    style="@style/WidgetWatchValue"
+                    android:text="@string/widget_watch_preview_sleep" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/WidgetWatchCellLast">
+
+                <TextView
+                    style="@style/WidgetWatchLabel"
+                    android:text="@string/health_rhr" />
+
+                <TextView
+                    style="@style/WidgetWatchValue"
+                    android:text="@string/widget_watch_preview_rhr" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout style="@style/WidgetWatchRow">
+
+            <LinearLayout style="@style/WidgetWatchCell">
+
+                <TextView
+                    style="@style/WidgetWatchLabel"
+                    android:text="@string/health_steps" />
+
+                <TextView
+                    style="@style/WidgetWatchValue"
+                    android:text="@string/widget_watch_preview_steps" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/WidgetWatchCellLast">
+
+                <TextView
+                    style="@style/WidgetWatchLabel"
+                    android:text="@string/health_stress" />
+
+                <TextView
+                    style="@style/WidgetWatchValue"
+                    android:text="@string/widget_watch_preview_stress" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout style="@style/WidgetWatchRow">
+
+            <LinearLayout style="@style/WidgetWatchCell">
+
+                <TextView
+                    style="@style/WidgetWatchLabel"
+                    android:text="@string/health_body_battery" />
+
+                <TextView
+                    style="@style/WidgetWatchValue"
+                    android:text="@string/widget_watch_preview_battery" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/WidgetWatchCellLast">
+
+                <TextView
+                    style="@style/WidgetWatchLabel"
+                    android:text="@string/health_hrv" />
+
+                <TextView
+                    style="@style/WidgetWatchValue"
+                    android:text="@string/widget_watch_preview_hrv" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

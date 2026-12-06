@@ -1,5 +1,6 @@
 package com.sonnik.topower.ui.health
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import com.sonnik.topower.R
@@ -80,8 +82,11 @@ internal fun formatHoursMinutesLong(totalSec: Int): String {
 
 /** «6,1 км» или «820 м». */
 @Composable
-internal fun formatDistance(meters: Int): String =
-    if (meters >= 1000) stringResource(R.string.fmt_km, formatNumber(meters / 1000.0, 1)) else stringResource(R.string.fmt_meters, meters.toString())
+internal fun formatDistance(meters: Int): String = distanceText(LocalContext.current, meters)
+
+/** То же вне интерфейса — для виджета «Данные с часов». */
+internal fun distanceText(context: Context, meters: Int): String =
+    if (meters >= 1000) context.getString(R.string.fmt_km, formatNumber(meters / 1000.0, 1)) else context.getString(R.string.fmt_meters, meters.toString())
 
 /** График кривой за день: время на оси X, разрыв там, где часов не было. */
 @Composable

@@ -151,7 +151,7 @@ private fun usual(delta: Int?, above: Int, below: Int): String {
     return " · " + stringResource(if (delta > 0) above else below, abs(delta))
 }
 
-private fun verdictLabel(verdict: ReadinessVerdict): Int = when (verdict) {
+internal fun verdictLabel(verdict: ReadinessVerdict): Int = when (verdict) {
     ReadinessVerdict.GOOD -> R.string.health_verdict_good
     ReadinessVerdict.NORMAL -> R.string.health_verdict_normal
     ReadinessVerdict.LOW -> R.string.health_verdict_low

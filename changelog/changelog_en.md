@@ -1,5 +1,10 @@
 # What's new in SonnikToPower
 
+## 1.55
+- New “Watch data” home screen widget: readiness, sleep, resting heart rate, steps, stress, Body Battery and HRV at a glance
+- Same look and background transparency as the muscle widget; resizable, and tapping it opens the daily metrics
+- The widget appears in the widget list after the first sync with the watch; both widgets now have their own names in the list
+
 ## 1.54
 - Garmin sync is gentler with the server’s limits: requests are paced and stay within a daily allowance, while sleep, HRV and history are fetched every 6 hours
 - On “too many requests” the app now waits an hour or longer (previously 15 minutes); settings show the next attempt time

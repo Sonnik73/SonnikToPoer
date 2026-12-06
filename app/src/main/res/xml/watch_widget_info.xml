@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Виджет «Данные с часов»: по умолчанию 4×2 — заголовок и три ряда показателей; растянутый
+  повыше показывает ещё два ряда. Обновление раз в полчаса, как у виджета мышц; кроме того,
+  приложение перерисовывает его, когда синхронизация меняет показатели.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_watch_description"
+    android:label="@string/widget_watch_label"
+    android:initialLayout="@layout/widget_watch"
+    android:previewLayout="@layout/widget_watch_preview"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="64dp"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

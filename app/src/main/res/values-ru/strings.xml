@@ -572,6 +572,19 @@
     <string name="widget_no_data">Пока нет тренировок</string>
     <string name="widget_hours">%d ч</string>
     <string name="widget_minutes">%d мин</string>
+    <string name="widget_muscles_label">Состояние мышц</string>
+    <string name="widget_watch_label">Данные с часов</string>
+    <string name="widget_watch_description">Готовность, сон, шаги, пульс покоя, стресс, Body Battery и HRV — не открывая приложения</string>
+    <string name="widget_watch_synced">данные на %s</string>
+    <string name="widget_watch_no_data">Пока нет данных с часов</string>
+    <!-- Числа для предпросмотра виджета в списке виджетов. -->
+    <string name="widget_watch_preview_score">86</string>
+    <string name="widget_watch_preview_sleep">7:15</string>
+    <string name="widget_watch_preview_rhr">53</string>
+    <string name="widget_watch_preview_steps">8\u202F123</string>
+    <string name="widget_watch_preview_stress">27</string>
+    <string name="widget_watch_preview_battery">31</string>
+    <string name="widget_watch_preview_hrv">45 мс</string>
     <string name="volume_sets_week">%d рабочих подх. за 7 дней</string>
     <string name="muscle_never">ещё не тренировалась</string>
     <string name="muscle_ready_in">восстановится через %s</string>
@@ -638,8 +651,9 @@
     <string name="widget_section">Виджет</string>
     <string name="widget_opacity">Прозрачность фона</string>
     <string name="widget_opacity_solid">сплошной фон</string>
-    <string name="widget_opacity_none">без фона — только схема и текст</string>
+    <string name="widget_opacity_none">без фона — только картинка и текст</string>
     <string name="widget_opacity_value">фон виден на %d%%</string>
+    <string name="widget_hint_watch">Второй виджет — «Данные с часов» — появляется в списке виджетов, когда в приложении есть данные с часов. Прозрачность фона общая для обоих.</string>
     <string name="done">Готово</string>
     <string name="close">Закрыть</string>
     <string name="update_new_title">Новая версия SonnikToPower</string>
