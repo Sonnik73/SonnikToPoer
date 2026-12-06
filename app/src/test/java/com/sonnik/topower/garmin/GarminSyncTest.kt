@@ -36,7 +36,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Синхронизация с Garmin на фейковом API: что попадает в базу и чего там не затирается. */
+/**
+ * Синхронизация с Garmin на фейковом API: что попадает в базу, чего там не затирается
+ * и сколько запросов на это уходит — лимиты у Garmin не опубликованы, за превышение блокируют.
+ */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
 class GarminSyncTest {
@@ -48,7 +51,7 @@ class GarminSyncTest {
         }
     }
 
-    /** Сервер Garmin с заранее известными ответами; считает запросы. */
+    /** Сервер Garmin с заранее известными ответами; считает запросы по адресам. */
     private class FakeApi : GarminApi {
         val activities = ArrayList<GarminActivity>()
         val days = ArrayList<HealthDayEntity>()
@@ -64,33 +67,41 @@ class GarminSyncTest {
         var fileFailure: Exception? = null
         /** Провал одного адреса по имени метода: остальные данные должны синхронизироваться. */
         val failures = HashMap<String, Exception>()
-        var activityRequests = 0
-        var fileRequests = 0
-        /** Вызовов адреса сна — по одному на каждое окно дат. */
-        var windowRequests = 0
-        var dayHeartRateRequests = 0
-        val heartRateDates = ArrayList<LocalDate>()
-        var totalRequests = 0
+        val calls = HashMap<String, Int>()
         val dayRanges = ArrayList<Pair<LocalDate, LocalDate>>()
+        val heartRateDates = ArrayList<LocalDate>()
 
         private fun count(method: String) {
-            totalRequests++
+            calls[method] = (calls[method] ?: 0) + 1
             failure?.let { throw it }
             failures[method]?.let { throw it }
         }
+
+        /** Всего запросов с создания «сервера». */
+        val total: Int get() = calls.values.sum()
+
+        /** Запросы с начала текущей синхронизации: настоящий клиент создаётся на одну синхронизацию. */
+        override val requestCount: Int get() = total - sessionStart
+        private var sessionStart = 0
+
+        fun startSession() {
+            sessionStart = total
+        }
+        val fileRequests: Int get() = calls["activityFile"] ?: 0
+        val sleepRequests: Int get() = calls["sleep"] ?: 0
+        val hrvRequests: Int get() = calls["hrv"] ?: 0
+        val heartRateRequests: Int get() = calls["dayHeartRate"] ?: 0
 
         private fun inRange(date: LocalDate, from: LocalDate, to: LocalDate) = date in from..to
 
         override suspend fun activities(from: LocalDate, to: LocalDate): List<GarminActivity> {
             count("activities")
-            activityRequests++
             val zone = ZoneId.systemDefault()
             return activities.filter { inRange(Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate(), from, to) }
         }
 
         override suspend fun activityFile(id: Long): ByteArray? {
             count("activityFile")
-            fileRequests++
             fileFailure?.let { throw it }
             return files[id]
         }
@@ -103,7 +114,6 @@ class GarminSyncTest {
 
         override suspend fun sleep(from: LocalDate, to: LocalDate): List<HealthDayEntity> {
             count("sleep")
-            windowRequests++
             return nights.filter { inRange(LocalDate.parse(it.date), from, to) }
         }
 
@@ -134,7 +144,6 @@ class GarminSyncTest {
 
         override suspend fun dayHeartRate(date: LocalDate): List<Pair<Long, Int>> {
             count("dayHeartRate")
-            dayHeartRateRequests++
             heartRateDates += date
             return heartRate[date].orEmpty()
         }
@@ -154,22 +163,40 @@ class GarminSyncTest {
     private var scheduled = 0
     private var cancelled = 0
     private lateinit var sync: GarminSync
-    private val now = System.currentTimeMillis()
     private val min = 60_000L
 
+    /**
+     * Полдень — не позже чем полчаса назад: тренировки уже в прошлом, а сдвиги на часы вперёд
+     * не зависят от того, когда запущены тесты (в полночь «+61 минута» — уже другие сутки).
+     */
+    private val now: Long = run {
+        val real = Instant.now()
+        val noon = real.atZone(ZoneId.systemDefault()).toLocalDate().atTime(12, 0).atZone(ZoneId.systemDefault())
+        (if (noon.toInstant().toEpochMilli() > real.toEpochMilli() - 30 * min) noon.minusDays(1) else noon).toInstant().toEpochMilli()
+    }
+
+    /** Ждёт условие, которое выполняется в другом потоке (очистка ключа идёт в фоне), — не дольше пары секунд. */
+    private fun awaitUntil(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!condition() && System.currentTimeMillis() < deadline) Thread.sleep(20)
+    }
+
     private val today: LocalDate get() = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+    private val prefs get() = context.getSharedPreferences("garmin", Context.MODE_PRIVATE)
 
     @Before fun setUp() {
-        context.getSharedPreferences("garmin", Context.MODE_PRIVATE).edit().clear().commit()
+        prefs.edit().clear().commit()
         settings = AppSettings(context)
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         repo = Repository(db, CoroutineScope(Dispatchers.Unconfined))
         // Фоновая работа не планируется: в тестах она не нужна, а WorkManager тут не запущен.
-        sync = GarminSync(
-            context, repo, CoroutineScope(Dispatchers.Unconfined), settings, secrets, { api },
-            schedule = { scheduled++ }, cancel = { cancelled++ },
-        )
+        sync = newSync(api)
     }
+
+    private fun newSync(server: GarminApi = api) = GarminSync(
+        context, repo, CoroutineScope(Dispatchers.Unconfined), settings, secrets, { api.startSession(); server },
+        schedule = { scheduled++ }, cancel = { cancelled++ },
+    )
 
     @After fun tearDown() = db.close()
 
@@ -309,29 +336,30 @@ class GarminSyncTest {
     @Test fun retryWaitsAfterFailure() = runBlocking {
         api.failure = IOException("timeout")
         assertFalse(sync.connect("my-key", now))
-        val before = api.totalRequests
+        val before = api.total
         sync.syncIfDue(now + 10 * min)
-        assertEquals(before, api.totalRequests)
+        assertEquals(before, api.total)
         sync.syncIfDue(now + 16 * min)
-        assertTrue(api.totalRequests > before)
+        assertTrue(api.total > before)
     }
 
     @Test fun syncsWhenDueOnly() = runBlocking {
         workout(startMin = -70, endMin = -10)
         assertTrue(sync.connect("my-key", now))
-        val after = api.totalRequests
+        val after = api.total
         sync.syncIfDue(now + 30 * min)
-        assertEquals(after, api.totalRequests)
+        assertEquals(after, api.total)
         sync.syncIfDue(now + 61 * min)
-        assertTrue(api.totalRequests > after)
+        assertTrue(api.total > after)
         // Отключение снимает автосинхронизацию и удаляет ключ; данные остаются.
         sync.disconnect()
         assertFalse(sync.state.value.connected)
         assertEquals(1, cancelled)
+        awaitUntil { !secrets.values.containsKey(GarminAuth.KEY_KEY) }
         assertFalse(secrets.values.containsKey(GarminAuth.KEY_KEY))
-        val off = api.totalRequests
+        val off = api.total
         sync.syncIfDue(now + 5 * 60 * min)
-        assertEquals(off, api.totalRequests)
+        assertEquals(off, api.total)
         assertEquals(1, db.dao().allWorkouts().size)
     }
 
@@ -384,7 +412,7 @@ class GarminSyncTest {
         assertEquals(1, api.fileRequests)
     }
 
-    /** Файл появляется в Garmin Connect с опозданием: спустя несколько часов неудачное скачивание проверяется снова. */
+    /** Файл появляется в Garmin Connect с опозданием: спустя сутки неудачное скачивание проверяется снова. */
     @Test fun missingFileIsRecheckedLater() = runBlocking {
         val id = workout(startMin = -70, endMin = -10)
         api.activities += activity(startMin = -72, lengthMin = 65)
@@ -394,10 +422,12 @@ class GarminSyncTest {
         assertEquals(1, api.fileRequests)
 
         api.files[12345678901L] = fitFileWithHeartRate(start, listOf(120, 125))
-        // Через два часа файл всё ещё не запрашивается, через семь — уже на месте.
-        assertTrue(sync.syncNow(now + 2 * 60 * min))
+        // Через два часа и через 23 часа файл не запрашивается, через 25 — уже на месте.
+        assertTrue(sync.state.value.lastError, sync.syncNow(now + 2 * 60 * min))
         assertEquals(1, api.fileRequests)
-        assertTrue(sync.syncNow(now + 7 * 60 * min))
+        assertTrue(sync.state.value.lastError, sync.syncNow(now + 23 * 60 * min))
+        assertEquals(1, api.fileRequests)
+        assertTrue(sync.state.value.lastError, sync.syncNow(now + 25 * 60 * min))
         assertEquals(2, api.fileRequests)
         assertEquals(120, db.dao().observeHrCurve(id).first()!!.toSeries().at(start))
     }
@@ -417,7 +447,7 @@ class GarminSyncTest {
 
     /** Приложение перенесли на другой телефон: пометка «подключено» осталась, а ключ — нет (ключ Keystore не переносится). */
     @Test fun missingKeyMeansDisconnected() = runBlocking {
-        context.getSharedPreferences("garmin", Context.MODE_PRIVATE).edit().putBoolean("has_key", true).commit()
+        prefs.edit().putBoolean("has_key", true).commit()
         val auth = GarminAuth(secrets) { "token" }
         // Как настоящий клиент: сначала токен, а без ключа его не получить.
         val guarded = object : GarminApi by api {
@@ -428,7 +458,7 @@ class GarminSyncTest {
         }
         // Непривязанная тренировка — чтобы синхронизация пошла в активности, а не только в дни.
         workout(startMin = -70, endMin = -10)
-        val restored = GarminSync(context, repo, CoroutineScope(Dispatchers.Unconfined), settings, secrets, { guarded })
+        val restored = newSync(guarded)
 
         assertTrue(restored.state.value.connected)
         assertFalse(restored.syncNow(now))
@@ -436,9 +466,9 @@ class GarminSyncTest {
         assertFalse(restored.state.value.connected)
         assertEquals(GarminError.KEY, restored.state.value.errorKind)
         // Ключа нет — и в сеть с ним не ходят.
-        assertEquals(0, api.totalRequests)
+        assertEquals(0, api.total)
         restored.syncIfDue(now + 60 * min)
-        assertEquals(0, api.totalRequests)
+        assertEquals(0, api.total)
     }
 
     /** Ключ закончился (они живут до года): об этом сообщается и предлагается замена, подключение остаётся. */
@@ -468,7 +498,7 @@ class GarminSyncTest {
         assertEquals(165, db.dao().getWorkout(id)!!.maxHeartRate)
 
         api.fileFailure = null
-        assertTrue(sync.syncNow(now + 61 * min))
+        assertTrue(sync.state.value.lastError, sync.syncNow(now + 61 * min))
         assertEquals(120, db.dao().observeHrCurve(id).first()!!.toSeries().at(start))
     }
 
@@ -492,54 +522,18 @@ class GarminSyncTest {
         assertEquals(2L, d.sleepEndAt)
         assertNull(saved.first().sleepSec)
         assertEquals(82.4, saved.first().weightKg!!, 1e-12)
-        assertEquals(GarminCounts(days = 2, nights = 1, curves = 8), sync.state.value.counts)
+        assertEquals(GarminCounts(days = 2, nights = 1, curves = 4, requests = 28), sync.state.value.counts)
+        assertEquals(28, api.total)
 
-        // История читается с года назад окнами по 28 дней, а последние 3 дня — каждый раз.
+        // История читается с года назад окнами по 28 дней после последних дней, которые перечитываются каждый раз.
         val first = today.minusDays(365)
         fun window(back: Long) = first.plusDays(back) to first.plusDays(back + 27)
-        assertEquals(listOf(window(0), window(28), window(56), window(84), today.minusDays(3) to today), api.dayRanges)
+        assertEquals(listOf(today.minusDays(3) to today, window(0), window(28), window(56), window(84), window(112), window(140)), api.dayRanges)
         api.dayRanges.clear()
-        sync.syncNow(now + 61 * min)
-        assertEquals(listOf(window(112), window(140), window(168), window(196), today.minusDays(3) to today), api.dayRanges)
+        sync.syncNow(now + 61 * min, full = true)
+        assertEquals(listOf(today.minusDays(3) to today, window(168), window(196), window(224), window(252), window(280), window(308)), api.dayRanges)
         // Того же дня не становится два.
         assertEquals(2, db.dao().allHealthDays().size)
-    }
-
-    /** Часы куплены недавно: пустые окна истории проходятся по четыре за синхронизацию, а не по два. */
-    @Test fun emptyHistoryWindowsAreSkippedFaster() = runBlocking {
-        api.days += day(today, steps = 8123)
-        assertTrue(sync.connect("my-key", now))
-        // Одно окно с данными (последние дни) и четыре пустых в начале истории.
-        assertEquals(5, api.windowRequests)
-        val first = today.minusDays(365)
-        fun window(back: Long) = first.plusDays(back) to first.plusDays(back + 27)
-        assertEquals(listOf(window(0), window(28), window(56), window(84)), api.dayRanges.take(4))
-        api.dayRanges.clear()
-        sync.syncNow(now + 61 * min)
-        assertEquals(listOf(window(112), window(140), window(168), window(196), today.minusDays(3) to today), api.dayRanges)
-    }
-
-    /** Окна с данными стоят дороже пустых: за синхронизацию их не больше двух, остальное — в следующий раз. */
-    @Test fun windowsWithDataAreLimitedPerSync() = runBlocking {
-        val first = today.minusDays(365)
-        // Данные есть в первом и в третьем окне истории: после третьего окна синхронизация останавливается.
-        api.days += day(first.plusDays(5), steps = 5000)
-        api.days += day(first.plusDays(70), steps = 6000)
-        assertTrue(sync.connect("my-key", now))
-        fun window(back: Long) = first.plusDays(back) to first.plusDays(back + 27)
-        assertEquals(listOf(window(0), window(28), window(56), today.minusDays(3) to today), api.dayRanges)
-        api.dayRanges.clear()
-        sync.syncNow(now + 61 * min)
-        // Дальше данных нет: четвёртое окно и ещё три пустых, затем — последние дни.
-        assertEquals(listOf(window(84), window(112), window(140), window(168), today.minusDays(3) to today), api.dayRanges)
-    }
-
-    /** Сбой адреса — не пустое окно: иначе время сбоя выпало бы из истории. */
-    @Test fun failedWindowIsNotSkippedAsEmpty() = runBlocking {
-        api.failures["daily"] = GarminHttpException(500, "oops")
-        assertTrue(sync.connect("my-key", now))
-        // Два окна с предупреждением (как с данными) и последние дни — а не четыре «пустых».
-        assertEquals(3, api.windowRequests)
     }
 
     /** Итоги прошедшего дня приходят с опозданием: последние дни перечитываются, и новое значение побеждает. */
@@ -560,7 +554,7 @@ class GarminSyncTest {
         api.days += day(quiet, steps = 0).copy(stepGoal = 10000)
         assertTrue(sync.connect("my-key", now))
         assertTrue(db.dao().allHealthDays().none { it.date == quiet.toString() })
-        assertEquals(GarminCounts(curves = 8), sync.state.value.counts)
+        assertEquals(GarminCounts(curves = 4, requests = 28), sync.state.value.counts)
     }
 
     /** Сервер отказал одному адресу: остальные данные синхронизируются, а в настройках видно, что не вышло. */
@@ -616,18 +610,18 @@ class GarminSyncTest {
         assertEquals(57, curve.batteryAt(noon + 900_000L))
         assertEquals(57, curve.batteryAt(noon + 1_700_000L))
         assertNull(curve.batteryAt(noon + 2_700_000L))
-        // Восемь кривых пульса за день сюда же не входят — считаются отдельно.
-        assertEquals(9, sync.state.value.counts.curves)
+        // Одна кривая Body Battery и четыре кривых пульса за день.
+        assertEquals(5, sync.state.value.counts.curves)
     }
 
-    /** Пульс за сутки стоит отдельного запроса: не больше восьми дней за синхронизацию, сегодня — каждый раз. */
+    /** Пульс за сутки стоит отдельного запроса: сегодня — в каждую синхронизацию, остальные дни — по четыре за полную. */
     @Test fun dayHeartRateIsLimitedPerSync() = runBlocking {
         val noon = today.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         api.heartRate[today] = listOf(noon to 70, noon + 60_000L to 72)
 
         assertTrue(sync.connect("my-key", now))
 
-        assertEquals((0 until 8).map { today.minusDays(it.toLong()) }, api.heartRateDates)
+        assertEquals((0 until 4).map { today.minusDays(it.toLong()) }, api.heartRateDates)
         val curve = db.dao().dayCurves(CURVE_DAY_HR).first { it.date == today.toString() }
         assertEquals(60_000, curve.stepMs)
         assertEquals(70, curve.toSeries().at(noon))
@@ -635,41 +629,225 @@ class GarminSyncTest {
         assertNull(curve.toSeries().at(noon + 6 * 60_000L))
         // Дни без пульса запомнены пустыми кривыми — чтобы не спрашивать их снова.
         val curves = db.dao().dayCurves(CURVE_DAY_HR)
-        assertEquals(7, curves.count { it.isEmpty })
-        assertEquals(8, curves.size)
-        assertEquals(8, sync.state.value.counts.curves)
+        assertEquals(3, curves.count { it.isEmpty })
+        assertEquals(4, curves.size)
+        assertEquals(4, sync.state.value.counts.curves)
 
-        // В тот же день — сегодня и следующие дни истории, которых ещё не было.
+        // В тот же день — снова только сегодня.
         api.heartRateDates.clear()
         sync.syncNow(now + 61 * min)
-        assertEquals(listOf(today) + (8..14).map { today.minusDays(it.toLong()) }, api.heartRateDates)
-        assertEquals(15, db.dao().dayCurves(CURVE_DAY_HR).size)
+        assertEquals(listOf(today), api.heartRateDates)
 
-        // На следующие сутки вся история получена: сегодня и последние две недели, в лимит влезает восемь дней.
+        // На следующие сутки: новый день и три последних, в лимит полной синхронизации влезает четыре дня.
         api.heartRateDates.clear()
         sync.syncNow(now + 25 * 60 * min)
         val tomorrow = today.plusDays(1)
-        assertEquals(listOf(tomorrow) + (0..6).map { today.minusDays(it.toLong()) }, api.heartRateDates)
+        assertEquals(listOf(tomorrow) + (0..2).map { today.minusDays(it.toLong()) }, api.heartRateDates)
     }
 
     /** Ошибка одного адреса не мешает перечитыванию: сводка дня при сбое просто повторится. */
     @Test fun detailFailureDoesNotStopOtherDays() = runBlocking {
         api.failures["dayDetail"] = GarminHttpException(500, "oops")
         assertTrue(sync.connect("my-key", now))
-        // Восемь дат по два запроса; день сводки не сломал пульс.
-        assertEquals(8, api.dayHeartRateRequests)
+        // Четыре даты по два запроса; день сводки не сломал пульс.
+        assertEquals(4, api.heartRateRequests)
         // Адрес один и тот же — предупреждение одно.
         assertEquals(1, sync.state.value.warnings.size)
-        assertEquals(8, db.dao().dayCurves(CURVE_DAY_HR).size)
+        assertEquals(4, db.dao().dayCurves(CURVE_DAY_HR).size)
+    }
+
+    /** Часы куплены недавно: пустые окна истории проходятся по шесть за полную синхронизацию — по два запроса на окно. */
+    @Test fun emptyHistoryWindowsAreSkippedFaster() = runBlocking {
+        api.days += day(today, steps = 8123)
+        assertTrue(sync.connect("my-key", now))
+        val first = today.minusDays(365)
+        fun window(back: Long) = first.plusDays(back) to first.plusDays(back + 27)
+        assertEquals(listOf(today.minusDays(3) to today, window(0), window(28), window(56), window(84), window(112), window(140)), api.dayRanges)
+        // Сон у пустых окон не спрашивают — он есть только у последних дней.
+        assertEquals(1, api.sleepRequests)
+        api.dayRanges.clear()
+        sync.syncNow(now + 61 * min, full = true)
+        assertEquals(listOf(today.minusDays(3) to today, window(168), window(196), window(224), window(252), window(280), window(308)), api.dayRanges)
+    }
+
+    /** Окно с данными стоит шести запросов: за синхронизацию — одно, остальное — в следующий раз. */
+    @Test fun windowsWithDataAreLimitedPerSync() = runBlocking {
+        val first = today.minusDays(365)
+        // Данные есть в первом и в третьем окне истории: после первого окно с данными синхронизация истории останавливается.
+        api.days += day(first.plusDays(5), steps = 5000)
+        api.days += day(first.plusDays(70), steps = 6000)
+        assertTrue(sync.connect("my-key", now))
+        fun window(back: Long) = first.plusDays(back) to first.plusDays(back + 27)
+        assertEquals(listOf(today.minusDays(3) to today, window(0)), api.dayRanges)
+        assertEquals(5000, db.dao().healthDay(first.plusDays(5).toString())!!.steps)
+        api.dayRanges.clear()
+        sync.syncNow(now + 61 * min, full = true)
+        // Дальше — пустое окно (два запроса) и второе окно с данными.
+        assertEquals(listOf(today.minusDays(3) to today, window(28), window(56)), api.dayRanges)
+        assertEquals(6000, db.dao().healthDay(first.plusDays(70).toString())!!.steps)
+    }
+
+    /** Сводка окна не прочиталась — окно не считается пройденным и повторится в следующий раз. */
+    @Test fun failedSummaryKeepsWindowForNextTime() = runBlocking {
+        api.failures["daily"] = GarminHttpException(500, "oops")
+        // Остальные данные синхронизировались, а история — нет: курсор не сдвинулся.
+        assertTrue(sync.connect("my-key", now))
+        assertTrue(api.dayRanges.isEmpty())
+        assertNull(prefs.getString("history_until", null))
+        assertEquals(1, sync.state.value.warnings.size)
+
+        api.failures.clear()
+        assertTrue(sync.state.value.lastError, sync.syncNow(now + 61 * min, full = true))
+        // Последние дни читаются до истории, а история снова начинается с первого окна, не со второго.
+        val first = today.minusDays(365)
+        fun window(back: Long) = first.plusDays(back) to first.plusDays(back + 27)
+        assertEquals(listOf(today.minusDays(3) to today, window(0), window(28), window(56), window(84), window(112), window(140)), api.dayRanges)
+        // Шесть пустых окон пройдены — в следующий раз история продолжится с седьмого.
+        assertEquals(first.plusDays(168).toString(), prefs.getString("history_until", null))
+    }
+
+    /** На дочитывание окна с данными не хватило дневного предела: сводка сохраняется, а окно в следующий раз читается целиком. */
+    @Test fun windowWithoutEnoughRequestsIsRepeated() = runBlocking {
+        prefs.edit().putInt("requests_cap", 24).commit()
+        val first = today.minusDays(365)
+        // Данные — в третьем окне: после обязательных запросов и двух пустых окон на него остаётся четыре.
+        api.days += day(first.plusDays(60), steps = 7000)
+
+        assertTrue(sync.connect("my-key", now))
+
+        assertEquals(7000, db.dao().healthDay(first.plusDays(60).toString())!!.steps)
+        assertEquals(GarminCounts(days = 1, curves = 4, requests = 21), sync.state.value.counts)
+        assertTrue(sync.state.value.warnings.isEmpty())
+        assertEquals(first.plusDays(56).toString(), prefs.getString("history_until", null))
+
+        // На следующий день предел обновился — окно дочитывается остальными адресами.
+        assertTrue(sync.state.value.lastError, sync.syncNow(now + 26 * 60 * min))
+        assertEquals(first.plusDays(84).toString(), prefs.getString("history_until", null))
+    }
+
+    /** Между полными синхронизациями — лёгкие: шаги, активности, Body Battery и пульс за сегодня. */
+    @Test fun lightSyncSkipsSlowEndpointsAndHistory() = runBlocking {
+        assertTrue(sync.connect("my-key", now))
+        api.calls.clear()
+        api.dayRanges.clear()
+        api.heartRateDates.clear()
+
+        assertTrue(sync.state.value.lastError, sync.syncNow(now + 61 * min))
+
+        assertEquals(0, api.sleepRequests)
+        assertEquals(0, api.hrvRequests)
+        assertEquals(listOf(today.minusDays(3) to today), api.dayRanges)
+        assertEquals(listOf(today), api.heartRateDates)
+        assertEquals(4, sync.state.value.counts.requests)
+        // Шесть часов спустя синхронизация снова полная.
+        assertTrue(sync.state.value.lastError, sync.syncNow(now + 6 * 60 * min))
+        assertTrue(api.sleepRequests > 0)
+    }
+
+    /**
+     * «Слишком много запросов»: в сеть не ходим ни по кнопке, ни в фоне час; каждый следующий отказ
+     * удваивает паузу; ответ Garmin виден в настройках; успех всё сбрасывает, а предел запросов
+     * возвращается к норме лишь после суток без отказов.
+     */
+    @Test fun rateLimitPausesDoublesAndBlocksAllRequests() = runBlocking {
+        assertTrue(sync.connect("my-key", now))
+        assertEquals(REQUESTS_PER_DAY, sync.state.value.requestLimit)
+        api.failure = GarminRateLimitException(detail = """{"count":244,"limit":100,"retryInSeconds":-1}""")
+
+        // Следующая попытка — через час после подключения; полдень + 61 минута + час паузы = 14:01.
+        assertFalse(sync.syncNow(now + 61 * min))
+        val refused = sync.state.value
+        assertEquals(GarminError.RATE_LIMIT, refused.errorKind)
+        assertTrue(refused.lastError!!.contains("14:"))
+        assertTrue(refused.errorDetail!!.contains("\"limit\":100"))
+        assertEquals(REQUESTS_PER_DAY / 2, refused.requestLimit)
+
+        // Пауза — час: через полчаса в сеть не ходим, даже по кнопке.
+        val sent = api.total
+        assertFalse(sync.syncNow(now + 90 * min))
+        assertEquals(sent, api.total)
+        assertEquals(GarminError.RATE_LIMIT, sync.state.value.errorKind)
+
+        // Час прошёл — пробуем снова; Garmin снова отказывает, и теперь пауза два часа, а предел — 20.
+        assertFalse(sync.syncNow(now + 122 * min))
+        assertTrue(api.total > sent)
+        assertEquals(REQUESTS_PER_DAY / 4, sync.state.value.requestLimit)
+        val sentAgain = api.total
+        assertFalse(sync.syncNow(now + 4 * 60 * min))
+        assertEquals(sentAgain, api.total)
+
+        // Сегодня потрачено больше нового предела: даже с улучшившейся сетью ждём завтра.
+        api.failure = null
+        assertFalse(sync.syncNow(now + 5 * 60 * min))
+        assertEquals(GarminError.BUDGET, sync.state.value.errorKind)
+        assertEquals(sentAgain, api.total)
+
+        // Завтра предел ещё уменьшенный, но синхронизация проходит; успех снимает паузу и счётчик отказов.
+        assertTrue(sync.state.value.lastError, sync.syncNow(now + 26 * 60 * min))
+        assertNull(sync.state.value.errorKind)
+        assertEquals(0, prefs.getInt("rate_strikes", -1))
+        assertEquals(REQUESTS_PER_DAY / 4, sync.state.value.requestLimit)
+        // Сутки после отказа прошли — предел растёт.
+        assertTrue(sync.state.value.lastError, sync.syncNow(now + 50 * 60 * min))
+        assertEquals(REQUESTS_PER_DAY / 4 + REQUESTS_STEP_DAY, sync.state.value.requestLimit)
+    }
+
+    /** Garmin сам назвал срок — ждём не меньше него, даже если по счётчику хватило бы часа. */
+    @Test fun advisedRetryAfterIsHonoured() = runBlocking {
+        assertTrue(sync.connect("my-key", now))
+        api.failure = GarminRateLimitException(retryInSeconds = 7200)
+        assertFalse(sync.syncNow(now + 61 * min))
+        // Два часа и запас в минуту: 13:01 + 2:01 = 15:02.
+        assertTrue(sync.state.value.lastError!!.contains("15:"))
+        val sent = api.total
+        assertFalse(sync.syncNow(now + 3 * 60 * min))
+        assertEquals(sent, api.total)
+    }
+
+    /** Дневной предел запросов: когда он исчерпан, синхронизация не ходит в сеть до завтра. */
+    @Test fun dailyRequestBudgetStopsSyncing() = runBlocking {
+        prefs.edit().putInt("requests_cap", 12).commit()
+        // Полной синхронизации нужно 14 запросов — с пределом 12 первая будет лёгкой.
+        assertTrue(sync.connect("my-key", now))
+        assertEquals(5, api.total)
+        assertEquals(5, sync.state.value.requestsToday)
+        assertEquals(12, sync.state.value.requestLimit)
+        assertTrue(sync.state.value.lastError, sync.syncNow(now + 61 * min))
+        assertEquals(9, api.total)
+
+        // Осталось три запроса — меньше лёгкой синхронизации: в сеть не ходим.
+        assertFalse(sync.syncNow(now + 2 * 60 * min))
+        assertEquals(GarminError.BUDGET, sync.state.value.errorKind)
+        assertEquals(9, api.total)
+        assertEquals(9, sync.state.value.requestsToday)
+        assertEquals(12, sync.state.value.requestLimit)
+
+        // На следующий день счётчик обнуляется, и синхронизация снова идёт.
+        assertTrue(sync.state.value.lastError, sync.syncNow(now + 26 * 60 * min))
+        assertTrue(api.total > 9)
+    }
+
+    /** С обновлением приходит и старая пауза: кто уже получил отказ в 1.53, не начинает стучать в Garmin заново. */
+    @Test fun rateLimitFromPreviousVersionIsKept() = runBlocking {
+        prefs.edit().putBoolean("has_key", true).putString("last_error_kind", "RATE_LIMIT")
+            .putLong("last_attempt_at", now - 10 * min).putLong("last_sync_at", now - 20 * min).commit()
+        val upgraded = newSync()
+        assertFalse(upgraded.syncNow(now))
+        assertEquals(0, api.total)
+        assertEquals(GarminError.RATE_LIMIT, upgraded.state.value.errorKind)
+        assertEquals(REQUESTS_PER_DAY / 2, upgraded.state.value.requestLimit)
+        // Час с той попытки прошёл — снова пробуем.
+        assertTrue(upgraded.syncNow(now + 51 * min))
+        assertTrue(api.total > 0)
     }
 
     /** Окна истории идут от первого непрочитанного дня до дня перед перечитываемыми, не больше двух за раз. */
     @Test fun historyWindowsMoveForward() {
         fun window(back: Long, length: Long) = today.minusDays(back) to today.minusDays(back - length)
-        assertEquals(listOf(window(365, 27), window(337, 27)), historyWindows(null, today))
-        assertEquals(listOf(window(40, 27), window(12, 8)), historyWindows(today.minusDays(40), today))
+        assertEquals(listOf(window(365, 27)), historyWindows(null, today))
+        assertEquals(listOf(window(365, 27), window(337, 27)), historyWindows(null, today, maxWindows = 2))
         assertEquals(listOf(window(12, 8)), historyWindows(today.minusDays(12), today))
-        // Остался день перед перечитываемыми — окно в один день; дальше окон нет.
+        // Остался день перед перечитываемыми — окно в один день; дальше окон нет, последние дни перечитывает отдельное окно.
         assertEquals(listOf(window(4, 0)), historyWindows(today.minusDays(4), today))
         assertTrue(historyWindows(today.minusDays(3), today).isEmpty())
         assertTrue(historyWindows(today.minusDays(1), today).isEmpty())
@@ -677,7 +855,7 @@ class GarminSyncTest {
 
     /**
      * Пульс за сутки: сегодня — всегда, последние две недели — раз в сутки, старее — пока
-     * кривая не получена; за одну синхронизацию не больше восьми дней.
+     * кривая не получена; за одну синхронизацию не больше четырёх дней.
      */
     @Test fun curveDatesAreLimited() {
         val startOfToday = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -688,13 +866,13 @@ class GarminSyncTest {
             }
         fun days(backs: List<Int>) = backs.map { today.minusDays(it.toLong()) }
 
-        assertEquals(days((0..7).toList()), curveDates(today, emptyMap(), startOfToday))
+        assertEquals(days((0..3).toList()), curveDates(today, emptyMap(), startOfToday))
         // Последние семь дней свежие — дальше идут те, которых ещё не получали.
-        assertEquals(days(listOf(0, 8, 9, 10, 11, 12, 13, 14)), curveDates(today, stored((1..7).toList()), startOfToday))
-        // Получены вчера — вся неделя перечитывается, но в лимит не влезает.
-        assertEquals(days((0..7).toList()), curveDates(today, stored((1..7).toList(), startOfToday - 1), startOfToday))
+        assertEquals(days(listOf(0, 8, 9, 10)), curveDates(today, stored((1..7).toList()), startOfToday))
+        // Получены вчера — вся неделя перечитывается, но в лимит влезает четыре дня.
+        assertEquals(days((0..3).toList()), curveDates(today, stored((1..7).toList(), startOfToday - 1), startOfToday))
         // Старше двух недель кривая спрашивается, только если её так и не получили.
         val old = stored(listOf(20), updatedAt = 0) + stored(listOf(1))
-        assertEquals(days(listOf(0, 2, 3, 4, 5, 6, 7, 8)), curveDates(today, old, startOfToday))
+        assertEquals(days(listOf(0, 2, 3, 4)), curveDates(today, old, startOfToday))
     }
 }

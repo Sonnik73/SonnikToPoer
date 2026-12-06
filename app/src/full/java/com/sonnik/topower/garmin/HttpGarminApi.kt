@@ -1,6 +1,7 @@
 package com.sonnik.topower.garmin
 
 import com.sonnik.topower.data.HealthDayEntity
+import com.sonnik.topower.garmin.GarminJson.retrySeconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -16,6 +17,11 @@ import java.util.zip.ZipInputStream
  * отклоняет, токен обновляется и запрос повторяется один раз.
  */
 class HttpGarminApi(private val auth: GarminAuth) : GarminApi {
+    /** Запросы данных плюс обмены ключа на токен — все считаются. */
+    override val requestCount: Int
+        get() = calls + auth.tokenRequests
+
+    private var calls = 0
     override suspend fun activities(from: LocalDate, to: LocalDate): List<GarminActivity> {
         val out = ArrayList<GarminActivity>()
         var start = 0
@@ -80,21 +86,27 @@ class HttpGarminApi(private val auth: GarminAuth) : GarminApi {
     private suspend fun get(path: String, accept: String = "application/json", missingIsEmpty: Boolean = false): ByteArray {
         var token = auth.token()
         repeat(2) { attempt ->
-            val (code, body) = call(path, token, accept)
+            val reply = call(path, token, accept)
             when {
-                code in 200..299 -> return body
-                code == 404 && missingIsEmpty -> return ByteArray(0)
-                code == 401 && attempt == 0 -> token = auth.refreshToken()
-                code == 401 -> throw GarminAuthException()
-                code == 429 -> throw GarminRateLimitException()
-                else -> throw GarminHttpException(code, body.text().take(300))
+                reply.code in 200..299 -> return reply.body
+                reply.code == 404 && missingIsEmpty -> return ByteArray(0)
+                reply.code == 401 && attempt == 0 -> token = auth.refreshToken()
+                reply.code == 401 -> throw GarminAuthException()
+                // «Слишком много запросов»: срок, названный сервером, и чем он ответил — паузу выбирает синхронизация.
+                reply.code == 429 -> throw GarminRateLimitException(
+                    retryInSeconds = reply.retryAfterSeconds ?: retrySeconds(reply.body.text()),
+                    detail = reply.body.text().take(200),
+                )
+                else -> throw GarminHttpException(reply.code, reply.body.text().take(300))
             }
         }
         throw GarminAuthException()
     }
 
-    private suspend fun call(path: String, token: String, accept: String): Pair<Int, ByteArray> =
+    private suspend fun call(path: String, token: String, accept: String): Reply =
         withContext(Dispatchers.IO) {
+            Pacer.waitTurn()
+            calls++
             val conn = (URL("$BASE$path").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 setRequestProperty("Authorization", "Bearer $token")
@@ -105,13 +117,16 @@ class HttpGarminApi(private val auth: GarminAuth) : GarminApi {
             try {
                 val code = conn.responseCode
                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                code to (stream?.use { it.readBytes() } ?: ByteArray(0))
+                Reply(code, stream?.use { it.readBytes() } ?: ByteArray(0), conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull())
             } finally {
                 conn.disconnect()
             }
         }
 
     private fun ByteArray.text(): String = toString(Charsets.UTF_8)
+
+    /** Ответ сервера: код, тело и заголовок Retry-After в секундах (HTTP-дата не разбирается — паузу выберет приложение). */
+    private class Reply(val code: Int, val body: ByteArray, val retryAfterSeconds: Long?)
 
     /** Первый FIT из архива. */
     private fun unzipFit(zip: ByteArray): ByteArray? = runCatching {
@@ -148,6 +163,7 @@ class HttpGarminApi(private val auth: GarminAuth) : GarminApi {
 
         /** Токен доступа в обмен на ключ Personal API; тело ответа — токен текстом. */
         suspend fun requestToken(key: String): String = withContext(Dispatchers.IO) {
+            Pacer.waitTurn()
             val conn = (URL("$BASE$TOKEN_PATH").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Authorization", "ApiKey ${key.trim()}")
@@ -163,6 +179,9 @@ class HttpGarminApi(private val auth: GarminAuth) : GarminApi {
                 val text = stream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty().trim()
                 when {
                     code == 401 || code == 403 -> throw GarminAuthException()
+                    // У этого адреса лимит жёстче остальных, а после превышения аккаунт блокируется надолго:
+                    // повторять «через пятнадцать минут» здесь нельзя, только долгая пауза.
+                    code == 429 -> throw GarminRateLimitException(retrySeconds(text), text.take(200))
                     code !in 200..299 -> throw IOException("Garmin token $code: ${text.take(200)}")
                     text.isEmpty() -> throw IOException("Garmin token: empty response")
                 }
@@ -171,5 +190,25 @@ class HttpGarminApi(private val auth: GarminAuth) : GarminApi {
                 conn.disconnect()
             }
         }
+    }
+}
+
+/**
+ * Запросы к Garmin идут по очереди и не чаще [MIN_INTERVAL_MS]: лимиты не опубликованы, и ровный
+ * темп вместо залпа надёжнее. Общий для всех клиентов приложения, включая обмен ключа на токен.
+ */
+private object Pacer {
+    private const val MIN_INTERVAL_MS = 1000L
+    private var nextFreeAt = 0L
+
+    /** Останавливает поток до ближайшего свободного слота; вызывать только вне главного потока. */
+    fun waitTurn() {
+        val wait = synchronized(this) {
+            val now = System.currentTimeMillis()
+            val slot = maxOf(now, nextFreeAt)
+            nextFreeAt = slot + MIN_INTERVAL_MS
+            slot - now
+        }
+        if (wait > 0L) Thread.sleep(wait)
     }
 }

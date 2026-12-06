@@ -252,6 +252,34 @@ class GarminJsonTest {
         assertNull(GarminJson.fitnessAge("[]", date))
     }
 
+    /**
+     * По документации fitnessage — массив с одной записью, а настоящий сервер (vívomove Trend)
+     * отдаёт саму запись: понимаем и то, и другое — как в ответе с часов пользователя.
+     */
+    @Test fun fitnessAgeReadsObjectAndArray() {
+        val date = LocalDate.parse("2026-12-04")
+        val record =
+            """{"chronologicalAge":30,"fitnessAge":29.680232844773393,"achievableFitnessAge":22.714230001974546,"previousFitnessAge":30.00905900043918,"components":{"fig":"value"}}"""
+        val single = GarminJson.fitnessAge(record, date)!!
+        assertEquals(30, single.fitnessAgeChrono)
+        assertEquals(29.680232844773393, single.fitnessAge!!, 1e-12)
+        assertEquals(22.714230001974546, single.fitnessAgeGoal!!, 1e-12)
+        // Тот же ответ массивом — как в документации.
+        val wrapped = GarminJson.fitnessAge("[$record]", date)!!
+        assertEquals("2026-12-04", wrapped.date)
+        assertEquals(single.fitnessAge!!, wrapped.fitnessAge!!, 1e-12)
+        assertEquals(single.fitnessAgeGoal!!, wrapped.fitnessAgeGoal!!, 1e-12)
+        assertNull(GarminJson.fitnessAge("""{"chronologicalAge":30}""", date))
+    }
+
+    /** Срок из ответа «слишком много запросов»: Garmin называет его не всегда, -1 — «неизвестно». */
+    @Test fun retrySecondsReadsAdvisedDelay() {
+        assertEquals(900L, GarminJson.retrySeconds("""{"retryInSeconds":900}"""))
+        assertNull(GarminJson.retrySeconds("""{"count":244,"limit":100,"retryInSeconds":-1}"""))
+        assertNull(GarminJson.retrySeconds("""{"count":6589,"limit":100,"retryInSeconds":-1,"rateLimitMetaData":1}"""))
+        assertNull(GarminJson.retrySeconds("too many requests"))
+    }
+
     /** Пульс за сутки: пары «эпоха секундами, пульс»; колонки берутся из описания, порядок — по времени. */
     @Test fun dayHeartRateReadsSamples() {
         val json = """

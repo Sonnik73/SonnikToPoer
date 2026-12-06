@@ -11,11 +11,19 @@ class GarminAuth(
     private val store: SecretStore,
     private val requestToken: suspend (key: String) -> String,
 ) {
+    /**
+     * Обменов ключа на токен с создания объекта. У этого адреса у Garmin самый жёсткий предел
+     * (на форуме — 100, а после превышения аккаунт блокируется на дни), поэтому он и считается.
+     */
+    var tokenRequests: Int = 0
+        private set
+
     /** Токен с годным запасом срока; иначе — новый в обмен на ключ. */
     suspend fun token(now: Long = System.currentTimeMillis()): String {
         store.get(KEY_TOKEN)?.takeIf { (expiresAt() ?: 0L) - now > REFRESH_WINDOW_MS }?.let { return it }
         val key = store.get(KEY_KEY)?.takeIf { it.isNotBlank() } ?: throw GarminAuthException()
         val token = requestToken(key)
+        tokenRequests++
         store.put(KEY_TOKEN, token)
         store.put(KEY_EXPIRES, (tokenExpiresAt(token) ?: (now + TOKEN_TTL_MS)).toString())
         return token

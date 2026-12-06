@@ -12,6 +12,9 @@ import java.time.LocalDate
  * нет — null. Пустой ответ (204, 404) означает «данных нет» и читается как пустой список.
  */
 interface GarminApi {
+    /** Сколько запросов к серверу ушло с создания объекта — синхронизация укладывает их в дневной предел. */
+    val requestCount: Int get() = 0
+
     /** Активности с [from] по [to] включительно, по дате начала. */
     suspend fun activities(from: LocalDate, to: LocalDate): List<GarminActivity>
 
@@ -46,8 +49,14 @@ interface GarminApi {
 /** Ключ недействителен, отозван или истёк: повтор не поможет, нужно рассказать в настройках. */
 class GarminAuthException : Exception("Garmin API key rejected")
 
-/** Сервер просит не спешить: следующая попытка — не раньше чем через паузу. */
-class GarminRateLimitException : Exception("Garmin API rate limited")
+/**
+ * Сервер просит не спешить: следующая попытка — не раньше чем через паузу. [retryInSeconds] — если
+ * Garmin сам назвал срок (иначе null и паузу выбирает приложение), [detail] — чем он ответил.
+ */
+class GarminRateLimitException(
+    val retryInSeconds: Long? = null,
+    val detail: String? = null,
+) : Exception("Garmin API rate limited" + (detail?.let { ": $it" } ?: ""))
 
 /**
  * Сервер отклонил один запрос (400, 500…). Прочие данные при этом синхронизируются,

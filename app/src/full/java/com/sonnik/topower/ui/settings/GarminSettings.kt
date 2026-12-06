@@ -75,6 +75,14 @@ fun GarminSettings() {
             style = MaterialTheme.typography.bodyMedium,
             color = if (state.lastError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         )
+        state.errorDetail?.let {
+            // Чем Garmin ответил на «слишком много запросов» — по этому подбирают паузу.
+            Text(
+                stringResource(R.string.garmin_error_detail, it),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (state.lastSyncAt != 0L) {
             Text(
                 stringResource(R.string.garmin_received, state.counts.days, state.counts.nights, state.counts.activities, state.counts.curves),
@@ -82,6 +90,11 @@ fun GarminSettings() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Text(
+            stringResource(R.string.garmin_requests, state.requestsToday, state.requestLimit),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (state.warnings.isNotEmpty()) {
             // Адрес, на котором сервер отказал: остальные данные за синхронизацию получены.
             Text(

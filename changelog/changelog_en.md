@@ -1,5 +1,10 @@
 # What's new in SonnikToPower
 
+## 1.54
+- Garmin sync is gentler with the server’s limits: requests are paced and stay within a daily allowance, while sleep, HRV and history are fetched every 6 hours
+- On “too many requests” the app now waits an hour or longer (previously 15 minutes); settings show the next attempt time
+- Fitness age is read in the form the server actually sends — previously it stayed empty with a warning
+
 ## 1.53
 - All Garmin watch data, not just workouts: daily metrics, heart rate and Body Battery through the day, sleep, HRV, stress, oxygen, breathing, water, weight and fitness age
 - New “Daily metrics” screen behind the “Readiness” card: flip through the days

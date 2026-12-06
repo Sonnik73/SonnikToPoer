@@ -19,9 +19,10 @@ class GarminWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val sync = (applicationContext as SonnikApp).garmin
         if (!sync.state.value.connected) return Result.success()
         val ok = sync.syncNow()
-        // Сбой сети — повторим попозже; плохой ключ и слишком частые запросы повтор не исправят, они видны в настройках.
+        // Сбой сети — повторим попозже; плохой ключ, отказ Garmin и исчерпанный предел запросов
+        // повтор не исправит — они видны в настройках.
         val kind = sync.state.value.errorKind
-        val hopeless = kind == GarminError.KEY || kind == GarminError.RATE_LIMIT
+        val hopeless = kind == GarminError.KEY || kind == GarminError.RATE_LIMIT || kind == GarminError.BUDGET
         return if (ok || hopeless || runAttemptCount >= 3) Result.success() else Result.retry()
     }
 

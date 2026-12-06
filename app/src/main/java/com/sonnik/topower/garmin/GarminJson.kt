@@ -166,9 +166,14 @@ object GarminJson {
             )
         }
 
-    /** Ответ fitnessage на дату — массив с одной записью; null — Garmin возраст не считает. */
+    /**
+     * Ответ fitnessage на дату; null — Garmin возраст не считает. По документации это массив
+     * с одной записью, настоящий сервер отдаёт саму запись — понимаем и то, и другое.
+     */
     fun fitnessAge(json: String, date: LocalDate): HealthDayEntity? {
-        val o = objects(JSONArray(json)).firstOrNull() ?: return null
+        val text = json.trim()
+        val o = if (text.startsWith("[")) objects(JSONArray(text)).firstOrNull() else runCatching { JSONObject(text) }.getOrNull()
+        o ?: return null
         val reason = o.optString("invalidReason")
         if (reason.isNotBlank() && reason != "NONE") return null
         return HealthDayEntity(
@@ -219,6 +224,10 @@ object GarminJson {
             ?: return null
         GarminHrZones(maxHr = maxHr, restingHr = int(o, "restingHeartRateUsed")?.takeIf { it > 0 }, zoneFloors = floors)
     }
+
+    /** Срок из ответа «слишком много запросов»: поле retryInSeconds (секунды); null — Garmin его не назвал. */
+    fun retrySeconds(text: String): Long? =
+        runCatching { JSONObject(text).optLong("retryInSeconds") }.getOrNull()?.takeIf { it > 0L }
 
     private fun objects(array: JSONArray?): List<JSONObject> =
         array?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
