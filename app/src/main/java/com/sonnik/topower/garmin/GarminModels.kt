@@ -1,6 +1,8 @@
 package com.sonnik.topower.garmin
 
+import com.sonnik.topower.data.WatchActivityEntity
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 /** Активность Garmin (запись на часах) в том виде, в каком она нужна приложению. */
 data class GarminActivity(
@@ -18,45 +20,52 @@ data class GarminActivity(
     val hrZones: List<Int>?,
     /** Внесена руками в Garmin Connect — записанных показателей нет. */
     val manual: Boolean = false,
-)
+    val name: String? = null,
+    /** Длительность в движении, без пауз. */
+    val movingSec: Int? = null,
+    val distanceM: Int? = null,
+    val elevationGainM: Int? = null,
+    /** Средняя и максимальная скорость, м/с. */
+    val avgSpeedMps: Double? = null,
+    val maxSpeedMps: Double? = null,
+    val steps: Int? = null,
+    /** Аэробный и анаэробный тренировочный эффект и нагрузка по Garmin. */
+    val aerobicTe: Double? = null,
+    val anaerobicTe: Double? = null,
+    val trainingLoad: Double? = null,
+    /** Средний стресс за активность и сколько Body Battery она израсходовала. */
+    val avgStress: Int? = null,
+    val batteryDrained: Int? = null,
+) {
+    fun toEntity(): WatchActivityEntity = WatchActivityEntity(
+        id = id,
+        startAt = start,
+        typeKey = typeKey ?: "unknown",
+        name = name,
+        elapsedSec = elapsedSec.takeIf { it > 0.0 }?.roundToInt(),
+        movingSec = movingSec,
+        distanceM = distanceM,
+        calories = calories,
+        avgHr = avgHr,
+        maxHr = maxHr,
+        hrZones = hrZones?.joinToString(","),
+        elevationGainM = elevationGainM,
+        avgSpeedMps = avgSpeedMps,
+        maxSpeedMps = maxSpeedMps,
+        steps = steps,
+        aerobicTe = aerobicTe,
+        anaerobicTe = anaerobicTe,
+        trainingLoad = trainingLoad,
+        avgStress = avgStress,
+        batteryDrained = batteryDrained,
+        manual = manual,
+    )
+}
 
-/** Сутки по дневным показателям Garmin. */
-data class GarminDay(
+/** Кривая Body Battery за сутки: epoch millis → уровень 0–100. */
+data class GarminBatteryCurve(
     val date: LocalDate,
-    val steps: Int?,
-    /** Пульс покоя за день. */
-    val restingHr: Int?,
-    /** Средний стресс за день, 0–100. */
-    val avgStress: Int?,
-    /** Наибольший уровень Body Battery за день. */
-    val bodyBatteryMax: Int?,
-    /** Body Battery перед сном. */
-    val bodyBatteryEnd: Int?,
-    val activeKcal: Int?,
-)
-
-/** Сон ночи, закончившейся в этот день. */
-data class GarminSleep(
-    val date: LocalDate,
-    val start: Long?,
-    val end: Long?,
-    /** Секунды сна без бодрствования. */
-    val sleepSec: Int?,
-    val deepSec: Int?,
-    val lightSec: Int?,
-    val remSec: Int?,
-    val awakeSec: Int?,
-    val napSec: Int?,
-    /** Оценка сна 0–100, если Garmin её считает. */
-    val score: Int?,
-)
-
-data class GarminHrv(
-    val date: LocalDate,
-    /** Средняя HRV за ночь, мс. */
-    val lastNight: Int?,
-    /** BALANCED, LOW, POOR, UNBALANCED — по классификации Garmin; null — статуса нет. */
-    val status: String?,
+    val samples: List<Pair<Long, Int>>,
 )
 
 /** Настройки зон пульса из Garmin Connect. */

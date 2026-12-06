@@ -126,8 +126,10 @@ fun StatsScreen(openExercise: (String) -> Unit) {
             maxOf(1.0, (today.toEpochDay() - firstDay.toEpochDay() + 1) / 7.0)
         }
         val (bucketUnit, buckets) = remember(workoutDates, period) { activityBuckets(workoutDates, period, today, zone) }
-        // Нагрузка по пульсу за последние 12 недель; зоны тренировкам приносит синхронизация с часами.
-        val hrWeeks = remember(workouts, today) { weeklyLoad(workouts, today, zone) }
+        // Нагрузка по пульсу за последние 12 недель: тренировки с зонами и активности часов,
+        // которые приносит синхронизация с Garmin.
+        val watchActivities by remember { repo.dao.observeWatchActivities() }.collectAsStateWithLifecycle(initialValue = emptyList())
+        val hrWeeks = remember(workouts, watchActivities, today) { weeklyLoad(workouts, watchActivities, today, zone) }
         val workoutsPerExercise = remember(periodSets) {
             periodSets.filter { !it.set.isWarmup }.groupBy { it.exerciseId }.mapValues { (_, v) -> v.map { it.workoutId }.distinct().size }
         }

@@ -72,6 +72,7 @@ import com.sonnik.topower.ui.changelog.WhatsNewDialog
 import com.sonnik.topower.ui.changelog.loadChangelog
 import com.sonnik.topower.ui.common.LocalOpenSettings
 import com.sonnik.topower.ui.exercises.ExercisesScreen
+import com.sonnik.topower.ui.health.HealthScreen
 import com.sonnik.topower.ui.inventory.InventoryScreen
 import com.sonnik.topower.ui.history.HistoryScreen
 import com.sonnik.topower.ui.settings.SettingsScreen
@@ -93,8 +94,10 @@ object Routes {
     const val WORKOUT = "workout/{id}"
     const val TEMPLATE = "template/{id}"
     const val EXERCISE_STATS = "exercise_stats/{id}"
+    const val HEALTH = "health/{date}"
 
     fun workout(id: String) = "workout/$id"
+    fun health(date: String) = "health/$date"
     fun template(id: String) = "template/$id"
     fun exerciseStats(id: String) = "exercise_stats/$id"
 }
@@ -110,7 +113,7 @@ private enum class Tab(@StringRes val label: Int, val icon: ImageVector) {
 /** Вкладка, к которой относится экран вне пейджера (для подсветки в нижней панели). */
 private fun tabFor(route: String?): Tab? = when {
     route == null -> null
-    route.startsWith("workout") || route.startsWith("template") -> Tab.Workout
+    route.startsWith("workout") || route.startsWith("template") || route.startsWith("health") -> Tab.Workout
     route.startsWith("exercise_stats") -> Tab.Stats
     else -> null
 }
@@ -171,6 +174,7 @@ fun AppRoot() {
                             Tab.Workout -> WorkoutHomeScreen(
                                 openWorkout = { open(Routes.workout(it)) },
                                 openTemplate = { open(Routes.template(it)) },
+                                openHealth = { open(Routes.health(it)) },
                             )
                             Tab.History -> HistoryScreen(openWorkout = { open(Routes.workout(it)) })
                             Tab.Stats -> StatsScreen(openExercise = { open(Routes.exerciseStats(it)) })
@@ -205,6 +209,13 @@ fun AppRoot() {
                                 launchSingleTop = true
                             }
                         },
+                    )
+                }
+                composable(Routes.HEALTH) { entry ->
+                    HealthScreen(
+                        date = entry.arguments?.getString("date").orEmpty(),
+                        onBack = { nav.popBackStack() },
+                        openWorkout = { open(Routes.workout(it)) },
                     )
                 }
                 composable(Routes.EXERCISE_STATS) { entry ->

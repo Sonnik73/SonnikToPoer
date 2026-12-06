@@ -1,5 +1,10 @@
 # What's new in SonnikToPower
 
+## 1.53
+- All Garmin watch data, not just workouts: daily metrics, heart rate and Body Battery through the day, sleep, HRV, stress, oxygen, breathing, water, weight and fitness age
+- New “Daily metrics” screen behind the “Readiness” card: flip through the days
+- Watch activities count toward the weekly load; a year of history is fetched and recent days are re-read
+
 ## 1.52
 - Garmin watches sync over the official Garmin Connect API (GitHub build, your own key from Garmin settings)
 - Workouts get heart rate, duration and calories from the watch; a “Readiness” card on the home screen uses sleep, resting heart rate and stress

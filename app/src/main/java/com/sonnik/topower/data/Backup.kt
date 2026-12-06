@@ -25,6 +25,9 @@ data class BackupFile(
     /** С 1.52: пульс тренировок по секундам и дневные показатели из Garmin; в старых копиях их нет. */
     val hrCurves: List<HrCurveEntity> = emptyList(),
     val healthDays: List<HealthDayEntity> = emptyList(),
+    /** С 1.53: все активности часов и кривые за день — пульс по минутам и Body Battery. */
+    val watchActivities: List<WatchActivityEntity> = emptyList(),
+    val dayCurves: List<DayCurveEntity> = emptyList(),
 )
 
 class InvalidBackupException(message: String) : Exception(message)

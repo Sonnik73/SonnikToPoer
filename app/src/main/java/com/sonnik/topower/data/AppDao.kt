@@ -312,8 +312,32 @@ interface AppDao {
     @Query("SELECT * FROM health_days WHERE date >= :from AND date <= :to")
     suspend fun healthDaysBetween(from: String, to: String): List<HealthDayEntity>
 
+    @Query("SELECT * FROM health_days WHERE date = :date")
+    suspend fun healthDay(date: String): HealthDayEntity?
+
     @Upsert
     suspend fun upsertHealthDays(items: List<HealthDayEntity>)
+
+    // ---- Активности часов и кривые за день ----
+
+    @Query("SELECT * FROM watch_activities ORDER BY startAt")
+    fun observeWatchActivities(): Flow<List<WatchActivityEntity>>
+
+    @Query("SELECT * FROM watch_activities WHERE startAt >= :from AND startAt < :until ORDER BY startAt")
+    fun observeWatchActivities(from: Long, until: Long): Flow<List<WatchActivityEntity>>
+
+    @Upsert
+    suspend fun upsertWatchActivities(items: List<WatchActivityEntity>)
+
+    @Query("SELECT * FROM day_curves WHERE date = :date AND kind = :kind")
+    fun observeDayCurve(date: String, kind: Int): Flow<DayCurveEntity?>
+
+    /** Даты, у которых уже есть кривая вида [kind], со временем получения. */
+    @Query("SELECT * FROM day_curves WHERE kind = :kind")
+    suspend fun dayCurves(kind: Int): List<DayCurveEntity>
+
+    @Upsert
+    suspend fun upsertDayCurves(items: List<DayCurveEntity>)
 
     // ---- Резервная копия ----
 
@@ -327,6 +351,8 @@ interface AppDao {
     @Query("SELECT * FROM measurements") suspend fun allMeasurements(): List<MeasurementEntity>
     @Query("SELECT * FROM hr_curves") suspend fun allHrCurves(): List<HrCurveEntity>
     @Query("SELECT * FROM health_days") suspend fun allHealthDays(): List<HealthDayEntity>
+    @Query("SELECT * FROM watch_activities") suspend fun allWatchActivities(): List<WatchActivityEntity>
+    @Query("SELECT * FROM day_curves") suspend fun allDayCurves(): List<DayCurveEntity>
 
     @Insert suspend fun insertExercises(items: List<ExerciseEntity>)
     @Insert suspend fun insertWorkouts(items: List<WorkoutEntity>)
@@ -337,6 +363,8 @@ interface AppDao {
     @Insert suspend fun insertEquipment(items: List<EquipmentEntity>)
     @Insert suspend fun insertHrCurves(items: List<HrCurveEntity>)
     @Insert suspend fun insertHealthDays(items: List<HealthDayEntity>)
+    @Insert suspend fun insertWatchActivities(items: List<WatchActivityEntity>)
+    @Insert suspend fun insertDayCurves(items: List<DayCurveEntity>)
 
     @Query("DELETE FROM sets") suspend fun clearSets()
     @Query("DELETE FROM workout_exercises") suspend fun clearWorkoutExercises()
@@ -348,6 +376,8 @@ interface AppDao {
     @Query("DELETE FROM measurements") suspend fun clearMeasurements()
     @Query("DELETE FROM hr_curves") suspend fun clearHrCurves()
     @Query("DELETE FROM health_days") suspend fun clearHealthDays()
+    @Query("DELETE FROM watch_activities") suspend fun clearWatchActivities()
+    @Query("DELETE FROM day_curves") suspend fun clearDayCurves()
 }
 
 /** Подходы вместе с тренировкой и упражнением; условия и порядок добавляет каждый запрос. */

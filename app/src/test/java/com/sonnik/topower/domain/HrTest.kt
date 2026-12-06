@@ -1,5 +1,6 @@
 package com.sonnik.topower.domain
 
+import com.sonnik.topower.data.WatchActivityEntity
 import com.sonnik.topower.data.WorkoutEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -89,13 +90,32 @@ class HrTest {
             WorkoutEntity(startedAt = at("2026-11-23"), hrZones = "0,1800,0,0,0"),
             WorkoutEntity(startedAt = at("2026-12-03")), // без зон — не считается
         )
-        val weeks = weeklyLoad(workouts, today, ZoneOffset.UTC)
+        val weeks = weeklyLoad(workouts, emptyList(), today, ZoneOffset.UTC)
         assertEquals(12, weeks.size)
         assertEquals(LocalDate.of(2026, 9, 14), weeks.first().weekStart)
         assertEquals(LocalDate.of(2026, 11, 30), weeks.last().weekStart)
         assertEquals(60, weeks[10].points)
         assertEquals(115, weeks[11].points)
         assertEquals(0, weeks[9].points)
+    }
+
+    /** Активности часов считаются наравне с тренировками, кроме привязанной — она уже в своей тренировке. */
+    @Test fun weeklyLoadCountsUnlinkedWatchActivities() {
+        val today = LocalDate.of(2026, 12, 5)
+        val workouts = listOf(
+            WorkoutEntity(startedAt = at("2026-12-02"), hrZones = "600,1200,900,300,0", garminActivityId = 42),
+        )
+        val activities = listOf(
+            // Прогулка без пульса — не считается.
+            WatchActivityEntity(id = 43, startAt = at("2026-12-01"), typeKey = "walking"),
+            // Привязана к тренировке выше — уже посчитана её зонами (115), а не своими (95).
+            WatchActivityEntity(id = 42, startAt = at("2026-12-02"), typeKey = "strength_training", hrZones = "300,900,900,300,0"),
+            WatchActivityEntity(id = 44, startAt = at("2026-12-03"), typeKey = "running", hrZones = "0,600,1200,600,0", manual = true),
+            WatchActivityEntity(id = 45, startAt = at("2026-12-04"), typeKey = "running", hrZones = "0,600,1200,600,0"),
+        )
+        val weeks = weeklyLoad(workouts, activities, today, ZoneOffset.UTC)
+        // 115 за тренировку и 2·10 + 3·20 + 4·10 = 120 за пробежку; ручная запись без пульса пропущена.
+        assertEquals(235, weeks.last().points)
     }
 
     /** Предупреждение — только когда прошлая полная неделя тяжелее предыдущей больше чем на треть. */

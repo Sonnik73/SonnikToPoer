@@ -75,6 +75,28 @@ fun GarminSettings() {
             style = MaterialTheme.typography.bodyMedium,
             color = if (state.lastError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         )
+        if (state.lastSyncAt != 0L) {
+            Text(
+                stringResource(R.string.garmin_received, state.counts.days, state.counts.nights, state.counts.activities, state.counts.curves),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (state.warnings.isNotEmpty()) {
+            // Адрес, на котором сервер отказал: остальные данные за синхронизацию получены.
+            Text(
+                stringResource(R.string.garmin_warnings_title),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            state.warnings.forEach { warning ->
+                Text(
+                    "• " + warning,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Text(
             stringResource(R.string.garmin_auto_hint),
             style = MaterialTheme.typography.bodySmall,

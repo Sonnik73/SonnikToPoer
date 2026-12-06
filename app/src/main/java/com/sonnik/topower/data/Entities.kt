@@ -251,7 +251,11 @@ data class HrCurveEntity(
     val bpm: String,
 )
 
-/** Сутки по данным Garmin; [date] — «YYYY-MM-DD». Сон — ночь, закончившаяся в этот день. */
+/**
+ * Сутки по данным Garmin; [date] — «YYYY-MM-DD». Сон — ночь, закончившаяся в этот день.
+ * Показатели приходят несколькими ответами, поэтому у каждой группы своё назначение; чего
+ * часы не измеряли — null.
+ */
 @Serializable
 @Entity(tableName = "health_days")
 data class HealthDayEntity(
@@ -266,18 +270,140 @@ data class HealthDayEntity(
     val napSec: Int? = null,
     /** Оценка сна Garmin 0–100. */
     val sleepScore: Int? = null,
-    /** Пульс покоя за день. */
+    /** Оценки по составляющим сна — JSON «имя: балл», например deepSleep, remSleep. */
+    val sleepScores: String? = null,
+    /** Сколько раз просыпались, средний пульс, стресс, кислород (%) и дыхание во сне. */
+    val awakeCount: Int? = null,
+    val sleepHr: Int? = null,
+    val sleepStress: Int? = null,
+    val sleepSpo2: Int? = null,
+    val sleepSpo2Min: Int? = null,
+    val sleepRespiration: Int? = null,
+    /** Потребность во сне по Garmin на предстоящую ночь, минут. */
+    val sleepNeedMin: Int? = null,
+    /** Пульс покоя, минимум и максимум за день. */
     val restingHr: Int? = null,
-    /** Средний стресс за день, 0–100. */
+    val minHr: Int? = null,
+    val maxHr: Int? = null,
+    /** Средняя HRV за ночь и за неделю, мс, границы «сбалансированного» диапазона и статус по Garmin (BALANCED, LOW…). */
+    val hrv: Int? = null,
+    val hrvWeek: Int? = null,
+    val hrvBalancedLow: Int? = null,
+    val hrvBalancedHigh: Int? = null,
+    val hrvStatus: String? = null,
+    /** Стресс: средний и максимум за день 0–100, классификация Garmin (calm, balanced…) и время отдыха и высокого стресса, минут. */
     val avgStress: Int? = null,
-    /** Наибольший уровень Body Battery за день и уровень перед сном. */
+    val maxStress: Int? = null,
+    val stressQualifier: String? = null,
+    val restStressMin: Int? = null,
+    val highStressMin: Int? = null,
+    /** Body Battery за день: минимум, максимум, уровень перед сном, на момент пробуждения, последний. */
     val bodyBatteryMax: Int? = null,
     val bodyBatteryEnd: Int? = null,
-    /** Средняя HRV за ночь, мс, и её статус по Garmin (BALANCED, LOW…). */
-    val hrv: Int? = null,
-    val hrvStatus: String? = null,
+    val bodyBatteryMin: Int? = null,
+    val bodyBatteryLatest: Int? = null,
+    val bodyBatteryAtWake: Int? = null,
+    /** Сколько Body Battery за день зарядилось и израсходовалось, пунктов шкалы. */
+    val bodyBatteryCharged: Int? = null,
+    val bodyBatteryDrained: Int? = null,
     val steps: Int? = null,
+    val stepGoal: Int? = null,
+    /** Дистанция за день шагами и этажи. */
+    val distanceM: Int? = null,
+    val floorsUp: Int? = null,
+    val floorsDown: Int? = null,
+    /** Минуты умеренной и энергичной интенсивности и время по подвижности: сидя, в движении, очень активно. */
+    val moderateMin: Int? = null,
+    val vigorousMin: Int? = null,
+    val sedentaryMin: Int? = null,
+    val activeMin: Int? = null,
+    val highlyActiveMin: Int? = null,
+    /** Калории за день: активные, покоя и всего. */
     val activeKcal: Int? = null,
+    val restingKcal: Int? = null,
+    val totalKcal: Int? = null,
+    /** Кислород в крови за день, %: среднее и минимум. */
+    val spo2Avg: Int? = null,
+    val spo2Min: Int? = null,
+    /** Дыхание за день, вдохов в минуту. */
+    val respirationAvg: Int? = null,
+    val respirationMin: Int? = null,
+    val respirationMax: Int? = null,
+    /** Выпито воды за день и цель, миллилитров. */
+    val waterMl: Int? = null,
+    val waterGoalMl: Int? = null,
+    /** Вес с умных весов и состав тела, если они есть. */
+    val weightKg: Double? = null,
+    val bmi: Double? = null,
+    val bodyFatPct: Double? = null,
+    val muscleKg: Double? = null,
+    /** Фитнес-возраст по Garmin на этот день: текущий, достижимый и паспортный. */
+    val fitnessAge: Double? = null,
+    val fitnessAgeGoal: Double? = null,
+    val fitnessAgeChrono: Int? = null,
+    val updatedAt: Long = now(),
+)
+
+/**
+ * Активность на часах (ходьба, бег, силовая…) — любая, не только привязанная к тренировке
+ * приложения. Привязка хранится со стороны тренировки, в [WorkoutEntity.garminActivityId].
+ */
+@Serializable
+@Entity(tableName = "watch_activities", indices = [Index("startAt")])
+data class WatchActivityEntity(
+    /** Идентификатор активности Garmin. */
+    @PrimaryKey val id: Long,
+    val startAt: Long,
+    /** Ключ вида активности: walking, running, strength_training… */
+    val typeKey: String,
+    val name: String? = null,
+    /** Длительность вместе с паузами и в движении, секунды. */
+    val elapsedSec: Int? = null,
+    val movingSec: Int? = null,
+    val distanceM: Int? = null,
+    val calories: Int? = null,
+    val avgHr: Int? = null,
+    val maxHr: Int? = null,
+    /** Секунды в зонах пульса 1–5 через запятую; null — часы зон не считают. */
+    val hrZones: String? = null,
+    val elevationGainM: Int? = null,
+    /** Средняя и максимальная скорость, м/с. */
+    val avgSpeedMps: Double? = null,
+    val maxSpeedMps: Double? = null,
+    val steps: Int? = null,
+    /** Аэробный и анаэробный тренировочный эффект и нагрузка по Garmin. */
+    val aerobicTe: Double? = null,
+    val anaerobicTe: Double? = null,
+    val trainingLoad: Double? = null,
+    /** Средний стресс и расход Body Battery за активность. */
+    val avgStress: Int? = null,
+    val batteryDrained: Int? = null,
+    /** Внесена руками в Garmin Connect — записанных показателей нет. */
+    val manual: Boolean = false,
+) {
+    /** [hrZones] числами: пять секунд в зонах пульса; null — зоны не записаны или их не пять. */
+    val hrZoneSeconds: List<Int>?
+        get() = hrZones?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == HR_ZONE_COUNT }
+}
+
+/** Кривая пульса за сутки ([CURVE_DAY_HR]) или Body Battery ([CURVE_DAY_BATTERY]). */
+const val CURVE_DAY_HR = 1
+const val CURVE_DAY_BATTERY = 2
+
+/**
+ * Кривая за сутки на ровной сетке — так же, как [HrCurveEntity]: [points] — Base64, по байту
+ * на каждый шаг от [startAt], 0 — отсчёта не было. [updatedAt] — когда кривая получена:
+ * прошедшие дни перечитываются, только если они получены до сегодняшней ночи.
+ */
+@Serializable
+@Entity(tableName = "day_curves", primaryKeys = ["date", "kind"])
+data class DayCurveEntity(
+    /** «YYYY-MM-DD». */
+    val date: String,
+    val kind: Int,
+    val startAt: Long,
+    val stepMs: Int,
+    val points: String,
     val updatedAt: Long = now(),
 )
 

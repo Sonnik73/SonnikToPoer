@@ -7,20 +7,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -29,11 +22,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonnik.topower.R
 import com.sonnik.topower.data.HealthDayEntity
-import com.sonnik.topower.domain.DayReadiness
+import com.sonnik.topower.domain.Readiness
 import com.sonnik.topower.domain.ReadinessIssue
 import com.sonnik.topower.domain.ReadinessVerdict
+import com.sonnik.topower.domain.formatBig
 import com.sonnik.topower.domain.formatNumber
-import com.sonnik.topower.domain.latestReadiness
+import com.sonnik.topower.domain.readiness
 import com.sonnik.topower.ui.LocalRepository
 import com.sonnik.topower.ui.common.ChartPoint
 import com.sonnik.topower.ui.common.LineChart
@@ -51,32 +45,34 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Карточка «Готовность» на главной: балл по последним суткам, в которые часы записали сон или
- * пульс покоя. Нажатие раскрывает показатели и объясняет, как сложилась оценка.
+ * Карточка «Готовность» на главной — по последним суткам, в которые часы записали хоть что-то:
+ * балл (если по ним он складывается), сон, пульс покоя, стресс и шаги. Нажатие открывает
+ * экран показателей за этот день.
  */
 @Composable
-fun ReadinessCard(modifier: Modifier = Modifier) {
+fun ReadinessCard(onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     val repo = LocalRepository.current
     val days by remember { repo.dao.observeHealthDays() }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val latest = remember(days) { latestReadiness(days) } ?: return
-    var details by rememberSaveable { mutableStateOf(false) }
-    val r = latest.readiness
-    val color = recoveryColor(r.score / 100f)
+    val day = days.maxByOrNull { it.date } ?: return
+    val r = remember(days) { readiness(day, days.filter { it.date < day.date }) }
+    val color = r?.let { recoveryColor(it.score / 100f) } ?: MaterialTheme.colorScheme.onSurfaceVariant
 
-    SectionCard(modifier.clickable { details = true }) {
+    SectionCard(modifier.clickable { onOpen(day.date) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.health_readiness), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(if (r != null) R.string.health_readiness else R.string.health_day_title), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    stringResource(verdictLabel(r.verdict)),
+                    r?.let { stringResource(verdictLabel(it.verdict)) }
+                        ?: dayMillis(day.date, ZoneId.systemDefault())?.let { formatDate(it) } ?: day.date,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = color,
                 )
                 val parts = listOfNotNull(
-                    r.sleepSec?.let { stringResource(R.string.health_sleep) + " " + formatHoursMinutes(it) },
-                    r.restingHr?.let { stringResource(R.string.health_rhr) + " " + it },
-                    r.avgStress?.let { stringResource(R.string.health_stress) + " " + it },
+                    r?.sleepSec?.let { stringResource(R.string.health_sleep) + " " + formatHoursMinutes(it) },
+                    r?.restingHr?.let { stringResource(R.string.health_rhr) + " " + it },
+                    r?.avgStress?.let { stringResource(R.string.health_stress) + " " + it },
+                    day.steps?.takeIf { it > 0 }?.let { stringResource(R.string.health_steps) + " " + formatBig(it.toDouble()) },
                 )
                 Text(
                     parts.joinToString(" · "),
@@ -84,93 +80,68 @@ fun ReadinessCard(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(
-                r.score.toString(),
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = color,
-            )
-        }
-    }
-
-    if (details) ReadinessDialog(latest, onDismiss = { details = false })
-}
-
-@Composable
-private fun ReadinessDialog(day: DayReadiness, onDismiss: () -> Unit) {
-    val r = day.readiness
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.health_readiness_for, dayLabel(day.date))) },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        r.score.toString(),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = recoveryColor(r.score / 100f),
-                    )
-                    Text(
-                        stringResource(verdictLabel(r.verdict)),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 12.dp),
-                    )
-                }
-                r.sleepSec?.let { DetailLine(stringResource(R.string.health_sleep), formatHoursMinutes(it)) }
-                r.deepSec?.let { DetailLine(stringResource(R.string.health_deep), formatHoursMinutes(it)) }
-                r.remSec?.let { DetailLine(stringResource(R.string.health_rem), formatHoursMinutes(it)) }
-                r.restingHr?.let {
-                    DetailLine(
-                        stringResource(R.string.health_rhr),
-                        it.toString() + usual(r.restingHrDelta, R.string.health_above_usual, R.string.health_below_usual),
-                    )
-                }
-                r.avgStress?.let { DetailLine(stringResource(R.string.health_stress), it.toString()) }
-                r.bodyBatteryMax?.let { DetailLine(stringResource(R.string.health_body_battery), it.toString()) }
-                r.hrv?.let {
-                    DetailLine(
-                        stringResource(R.string.health_hrv),
-                        stringResource(R.string.health_ms, it) +
-                            usual(r.hrvPercent?.let { p -> p - 100 }, R.string.health_hrv_above, R.string.health_hrv_below),
-                    )
-                }
-                if (r.issues.isEmpty()) {
-                    Text(
-                        stringResource(R.string.health_all_normal),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    r.issues.forEach { issue ->
-                        Text("• " + stringResource(issueLabel(issue)), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
+            if (r != null) {
                 Text(
-                    stringResource(R.string.health_formula),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    r.score.toString(),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = color,
                 )
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
-    )
+        }
+    }
 }
 
+/** Оценка готовности за сутки: балл, из каких показателей она сложилась и что её снизило. */
 @Composable
-private fun DetailLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth()) {
+fun ReadinessDetails(r: Readiness) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            label,
+            r.score.toString(),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = recoveryColor(r.score / 100f),
+        )
+        Text(
+            stringResource(verdictLabel(r.verdict)),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(start = 12.dp),
+        )
+    }
+    r.sleepSec?.let { DetailLine(stringResource(R.string.health_sleep), formatHoursMinutesLong(it)) }
+    r.deepSec?.let { DetailLine(stringResource(R.string.health_deep), formatHoursMinutesLong(it)) }
+    r.remSec?.let { DetailLine(stringResource(R.string.health_rem), formatHoursMinutesLong(it)) }
+    r.restingHr?.let {
+        DetailLine(
+            stringResource(R.string.health_rhr),
+            it.toString() + usual(r.restingHrDelta, R.string.health_above_usual, R.string.health_below_usual),
+        )
+    }
+    r.avgStress?.let { DetailLine(stringResource(R.string.health_stress), it.toString()) }
+    r.bodyBatteryMax?.let { DetailLine(stringResource(R.string.health_body_battery), it.toString()) }
+    r.hrv?.let {
+        DetailLine(
+            stringResource(R.string.health_hrv),
+            stringResource(R.string.health_ms, it) +
+                usual(r.hrvPercent?.let { p -> p - 100 }, R.string.health_hrv_above, R.string.health_hrv_below),
+        )
+    }
+    if (r.issues.isEmpty()) {
+        Text(
+            stringResource(R.string.health_all_normal),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
         )
-        Text(value, style = MaterialTheme.typography.bodyMedium)
+    } else {
+        r.issues.forEach { issue ->
+            Text("• " + stringResource(issueLabel(issue)), style = MaterialTheme.typography.bodyMedium)
+        }
     }
+    Text(
+        stringResource(R.string.health_formula),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** « · на 5 выше обычного», когда отличие от обычного уровня есть. */
@@ -179,10 +150,6 @@ private fun usual(delta: Int?, above: Int, below: Int): String {
     if (delta == null || delta == 0) return ""
     return " · " + stringResource(if (delta > 0) above else below, abs(delta))
 }
-
-@Composable
-private fun dayLabel(date: String): String =
-    dayMillis(date, ZoneId.systemDefault())?.let { formatDate(it) } ?: date
 
 private fun verdictLabel(verdict: ReadinessVerdict): Int = when (verdict) {
     ReadinessVerdict.GOOD -> R.string.health_verdict_good
@@ -199,7 +166,7 @@ private fun issueLabel(issue: ReadinessIssue): Int = when (issue) {
 }
 
 /** Начало суток «YYYY-MM-DD» в местном времени; null — дата записана неправильно. */
-private fun dayMillis(date: String, zone: ZoneId): Long? =
+fun dayMillis(date: String, zone: ZoneId): Long? =
     runCatching { LocalDate.parse(date).atStartOfDay(zone).toInstant().toEpochMilli() }.getOrNull()
 
 /** Сутки с [fromMs] (включительно) до [untilMs] (не включая) по их дате. */
@@ -213,24 +180,33 @@ fun healthDaysFrom(days: List<HealthDayEntity>, fromMs: Long, untilMs: Long, zon
 fun LazyListScope.healthStats(current: List<HealthDayEntity>, previous: List<HealthDayEntity>) {
     val nights = current.filter { (it.sleepSec ?: 0) > 0 }
     val pulses = current.mapNotNull { it.restingHr?.takeIf { it > 0 } }
+    val steps = current.mapNotNull { it.steps?.takeIf { it > 0 } }
+    val hrvs = current.mapNotNull { it.hrv?.takeIf { it > 0 } }
     val stresses = current.mapNotNull { it.avgStress }
     val batteries = current.mapNotNull { it.bodyBatteryMax }
-    if (nights.isEmpty() && pulses.isEmpty()) return
+    if (nights.isEmpty() && pulses.isEmpty() && steps.isEmpty() && hrvs.isEmpty() && stresses.isEmpty() && batteries.isEmpty()) return
     val zone = ZoneId.systemDefault()
+    fun day(day: HealthDayEntity, value: Double) = ChartPoint(dayMillis(day.date, zone) ?: 0L, value)
 
     item { SectionTitle(stringResource(R.string.health_section)) }
     item {
         // Пульс покоя выше, чем в прошлом периоде, — хуже, поэтому рост показан красным.
-        val before = previous.mapNotNull { it.restingHr?.takeIf { it > 0 } }
-        val pulseDelta = if (pulses.isEmpty() || before.isEmpty()) {
+        val beforePulse = previous.mapNotNull { it.restingHr?.takeIf { it > 0 } }
+        val pulseDelta = if (pulses.isEmpty() || beforePulse.isEmpty()) {
             null
         } else {
-            pulses.average().roundToInt() - before.average().roundToInt()
+            pulses.average().roundToInt() - beforePulse.average().roundToInt()
+        }
+        val beforeSteps = previous.mapNotNull { it.steps?.takeIf { it > 0 } }
+        val stepsDelta = if (steps.isEmpty() || beforeSteps.isEmpty()) {
+            null
+        } else {
+            steps.average().roundToInt() - beforeSteps.average().roundToInt()
         }
         StatRow(
             Stat(
                 stringResource(R.string.health_avg_sleep),
-                if (nights.isEmpty()) "—" else formatHoursMinutes(nights.map { it.sleepSec!! }.average().roundToInt()),
+                if (nights.isEmpty()) "—" else formatHoursMinutesLong(nights.map { it.sleepSec!! }.average().roundToInt()),
             ),
             Stat(
                 stringResource(R.string.health_rhr),
@@ -239,37 +215,48 @@ fun LazyListScope.healthStats(current: List<HealthDayEntity>, previous: List<Hea
                 pulseDelta?.takeIf { it != 0 }?.let { StatDelta((if (it > 0) "+" else "−") + abs(it), up = it < 0) },
             ),
             Stat(
-                stringResource(if (stresses.isNotEmpty()) R.string.health_stress else R.string.health_body_battery),
-                when {
-                    stresses.isNotEmpty() -> stresses.average().roundToInt().toString()
-                    batteries.isNotEmpty() -> batteries.average().roundToInt().toString()
-                    else -> "—"
-                },
+                stringResource(R.string.health_avg_steps),
+                if (steps.isEmpty()) "—" else formatBig(steps.average()),
+                null,
+                stepsDelta?.takeIf { it != 0 }?.let { StatDelta((if (it > 0) "+" else "−") + formatBig(abs(it).toDouble()), up = it > 0) },
             ),
         )
     }
-    if (nights.size >= 2) {
+    if (hrvs.isNotEmpty() || stresses.isNotEmpty() || batteries.isNotEmpty()) {
+        item {
+            StatRow(
+                Stat(
+                    stringResource(R.string.health_hrv),
+                    if (hrvs.isEmpty()) "—" else hrvs.average().roundToInt().toString(),
+                ),
+                Stat(
+                    stringResource(R.string.health_stress),
+                    if (stresses.isEmpty()) "—" else stresses.average().roundToInt().toString(),
+                ),
+                Stat(
+                    stringResource(R.string.health_body_battery),
+                    if (batteries.isEmpty()) "—" else batteries.average().roundToInt().toString(),
+                ),
+            )
+        }
+    }
+    /** График по дням: не меньше двух точек. */
+    fun chart(title: Int, points: List<ChartPoint>, formatY: (Double) -> String = { formatNumber(it) }) {
+        if (points.size < 2) return
         item {
             SectionCard {
-                Text(stringResource(R.string.health_sleep_chart), style = MaterialTheme.typography.titleSmall)
-                LineChart(
-                    points = nights.map { ChartPoint(dayMillis(it.date, zone) ?: 0L, it.sleepSec!!.toDouble() / 3600.0) },
-                    formatY = { formatNumber(it, 1) },
-                )
+                Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+                LineChart(points, formatY = { formatY(it) })
             }
         }
     }
-    if (pulses.size >= 2) {
-        item {
-            SectionCard {
-                Text(stringResource(R.string.health_rhr_chart), style = MaterialTheme.typography.titleSmall)
-                LineChart(
-                    points = current.mapNotNull { day ->
-                        day.restingHr?.takeIf { it > 0 }?.let { ChartPoint(dayMillis(day.date, zone) ?: 0L, it.toDouble()) }
-                    },
-                    formatY = { it.roundToInt().toString() },
-                )
-            }
-        }
-    }
+    chart(R.string.health_sleep_chart, nights.map { day(it, it.sleepSec!!.toDouble() / 3600.0) }) { formatNumber(it, 1) }
+    chart(R.string.health_rhr_chart, current.mapNotNull { d -> d.restingHr?.takeIf { it > 0 }?.let { day(d, it.toDouble()) } })
+    chart(R.string.health_steps_chart, current.mapNotNull { d -> d.steps?.takeIf { it > 0 }?.let { day(d, it.toDouble()) } }) { formatBig(it) }
+    chart(R.string.health_hrv_chart, current.mapNotNull { d -> d.hrv?.takeIf { it > 0 }?.let { day(d, it.toDouble()) } })
+    chart(R.string.health_stress_chart, current.mapNotNull { d -> d.avgStress?.let { day(d, it.toDouble()) } })
+    chart(
+        R.string.health_battery_chart,
+        current.mapNotNull { d -> d.bodyBatteryMax?.let { day(d, it.toDouble()) } },
+    )
 }

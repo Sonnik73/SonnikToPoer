@@ -39,7 +39,10 @@ import androidx.compose.ui.unit.dp
 import com.sonnik.topower.R
 import kotlin.math.abs
 
-data class ChartPoint(val x: Long, val y: Double)
+/** Точка графика; [y] = NaN — разрыв линии (отсчётов не было). */
+data class ChartPoint(val x: Long, val y: Double) {
+    val isBreak: Boolean get() = y.isNaN()
+}
 
 /** Зазор между подписями значений, чтобы они не слипались. */
 private val LabelGap = 6.dp
@@ -107,6 +110,7 @@ private fun SelectionLine(text: String?, showHint: Boolean) {
  * (сколько помещается без наложения), нажатие или проведение пальцем выбирает точку.
  * [formatX] и [formatStart] — подписи времени (выбранной точки и по краям); по умолчанию даты.
  * У плотных графиков ([dots] = false) кружком отмечается только выбранная точка.
+ * Точки с разрывом (NaN) линию прерывают; [range] закрепляет шкалу Y, если реальные значения уже.
  */
 @Composable
 fun LineChart(
@@ -116,8 +120,10 @@ fun LineChart(
     formatX: (Long) -> String = ::formatDate,
     formatStart: (Long) -> String = ::formatShortDate,
     dots: Boolean = true,
+    range: ClosedFloatingPointRange<Double>? = null,
 ) {
-    if (points.size < 2) {
+    val drawn = points.filterNot { it.isBreak }
+    if (drawn.size < 2) {
         Text(
             stringResource(R.string.not_enough_data),
             style = MaterialTheme.typography.bodySmall,
@@ -128,33 +134,42 @@ fun LineChart(
     val lineColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val labels = points.map { formatY(it.y) }
+    val labels = points.map { if (it.isBreak) "" else formatY(it.y) }
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall
     var selected by remember(points) { mutableStateOf<Int?>(null) }
     // Подсказка «нажмите на график» показывается только до первого касания, потом строку занимает значение.
     var touched by remember(points) { mutableStateOf(false) }
-    val minY = points.minOf { it.y }
-    val maxY = points.maxOf { it.y }
-    val range = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
-    val maxIndex = points.indices.maxBy { points[it].y }
+    val minY = minOf(range?.start ?: Double.MAX_VALUE, drawn.minOf { it.y })
+    val maxY = maxOf(range?.endInclusive ?: -Double.MAX_VALUE, drawn.maxOf { it.y })
+    val span = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
+    val maxIndex = points.indexOf(drawn.maxBy { it.y })
+    val lastIndex = points.indexOf(drawn.last())
 
     Column(modifier.fillMaxWidth()) {
         SelectionLine(selected?.let { labels[it] + " · " + formatX(points[it].x) }, showHint = !touched)
+        // Разрыв не выбирается: берётся ближайшая к пальцу точка со значением.
+        fun pick(x: Float, xs: List<Float>): Int? {
+            val index = nearestIndex(x, xs)
+            if (!points[index].isBreak) return index
+            return points.indices.filterNot { points[it].isBreak }.minByOrNull { abs(xs[it] - x) }
+        }
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .height(190.dp)
                 .pointerInput(points) {
+                    val xs = pointXs(points.size, size.width.toFloat(), 8.dp.toPx())
                     detectTapGestures {
                         touched = true
-                        selected = nearestIndex(it.x, pointXs(points.size, size.width.toFloat(), 8.dp.toPx()))
+                        selected = pick(it.x, xs)
                     }
                 }
                 .pointerInput(points) {
+                    val xs = pointXs(points.size, size.width.toFloat(), 8.dp.toPx())
                     detectHorizontalDragGestures { change, _ ->
                         touched = true
-                        selected = nearestIndex(change.position.x, pointXs(points.size, size.width.toFloat(), 8.dp.toPx()))
+                        selected = pick(change.position.x, xs)
                     }
                 }
         ) {
@@ -164,32 +179,40 @@ fun LineChart(
             drawLine(gridColor, Offset(0f, top), Offset(size.width, top))
             drawLine(gridColor, Offset(0f, top + h), Offset(size.width, top + h))
             val xs = pointXs(points.size, size.width, pad)
-            val offsets = points.mapIndexed { i, p -> Offset(xs[i], top + h * (1f - ((p.y - minY) / range).toFloat())) }
+            val offsets = points.mapIndexed { i, p -> Offset(xs[i], top + h * (1f - ((p.y - minY) / span).toFloat())) }
             selected?.let { s ->
                 drawLine(gridColor, Offset(offsets[s].x, top), Offset(offsets[s].x, top + h), strokeWidth = 2.dp.toPx())
             }
-            val path = Path().apply {
-                moveTo(offsets.first().x, offsets.first().y)
-                offsets.drop(1).forEach { lineTo(it.x, it.y) }
+            // Линия и мягкая заливка под ней идут от точки до точки, а после разрыва начинаются заново.
+            val line = Path()
+            val area = Path()
+            var runStart = -1
+            fun endRun(end: Int) {
+                if (runStart >= 0 && end > runStart) {
+                    line.moveTo(offsets[runStart].x, offsets[runStart].y)
+                    area.moveTo(offsets[runStart].x, offsets[runStart].y)
+                    for (i in runStart..end) {
+                        line.lineTo(offsets[i].x, offsets[i].y)
+                        area.lineTo(offsets[i].x, offsets[i].y)
+                    }
+                    area.lineTo(offsets[end].x, top + h)
+                    area.lineTo(offsets[runStart].x, top + h)
+                    area.close()
+                }
+                runStart = -1
             }
-            // Мягкая заливка под линией.
-            val area = Path().apply {
-                moveTo(offsets.first().x, offsets.first().y)
-                offsets.drop(1).forEach { lineTo(it.x, it.y) }
-                lineTo(offsets.last().x, top + h)
-                lineTo(offsets.first().x, top + h)
-                close()
-            }
+            points.indices.forEach { i -> if (points[i].isBreak) endRun(i - 1) else if (runStart < 0) runStart = i }
+            endRun(points.lastIndex)
             drawPath(area, Brush.verticalGradient(listOf(lineColor.copy(alpha = 0.22f), lineColor.copy(alpha = 0f)), top, top + h))
-            drawPath(path, lineColor, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(line, lineColor, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             offsets.forEachIndexed { i, o ->
-                if (dots || i == selected) {
+                if ((dots || i == selected) && !points[i].isBreak) {
                     drawCircle(lineColor, radius = (if (i == selected) 6 else 4).dp.toPx(), center = o)
                 }
             }
             // Подписи только у ключевых точек — последней, максимальной и выбранной нажатием:
             // подпись у каждой точки при ровном ходе сливается в «12 кг 12 кг 12 кг».
-            val labeled = listOfNotNull(selected, points.lastIndex, maxIndex).distinct()
+            val labeled = listOfNotNull(selected, lastIndex, maxIndex).distinct()
             val keyLayouts = labeled.map { i ->
                 measurer.measure(
                     labels[i],
@@ -203,8 +226,8 @@ fun LineChart(
                 .forEach { (j, rect) -> drawText(keyLayouts[j], topLeft = rect.topLeft) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatStart(points.first().x), style = MaterialTheme.typography.labelSmall)
-            Text(formatStart(points.last().x), style = MaterialTheme.typography.labelSmall)
+            Text(formatStart(drawn.first().x), style = MaterialTheme.typography.labelSmall)
+            Text(formatStart(drawn.last().x), style = MaterialTheme.typography.labelSmall)
         }
     }
 }

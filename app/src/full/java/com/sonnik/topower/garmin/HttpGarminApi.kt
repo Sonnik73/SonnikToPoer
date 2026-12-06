@@ -1,5 +1,6 @@
 package com.sonnik.topower.garmin
 
+import com.sonnik.topower.data.HealthDayEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -37,22 +38,44 @@ class HttpGarminApi(private val auth: GarminAuth) : GarminApi {
         return unzipFit(body) ?: body.takeIf { it.isFit() }
     }
 
-    override suspend fun daily(from: LocalDate, to: LocalDate): List<GarminDay> =
-        GarminJson.days(get("/usersummary-service/v2/dailysummaries?startDate=$from&endDate=$to").text())
+    override suspend fun daily(from: LocalDate, to: LocalDate): List<HealthDayEntity> =
+        json("/usersummary-service/v2/dailysummaries?startDate=$from&endDate=$to")?.let(GarminJson::days).orEmpty()
 
-    override suspend fun sleep(from: LocalDate, to: LocalDate): List<GarminSleep> =
-        GarminJson.sleep(get("/sleep-service/sleep/dailySleepSummariesByDate?startDate=$from&endDate=$to").text())
+    override suspend fun sleep(from: LocalDate, to: LocalDate): List<HealthDayEntity> =
+        json("/sleep-service/sleep/dailySleepSummariesByDate?startDate=$from&endDate=$to")?.let(GarminJson::sleep).orEmpty()
 
-    /** 204 без тела — данных HRV нет. */
-    override suspend fun hrv(from: LocalDate, to: LocalDate): List<GarminHrv> =
-        get("/hrv-service/hrv/daily/$from/$to").text().takeIf { it.isNotBlank() }?.let(GarminJson::hrv).orEmpty()
+    override suspend fun hrv(from: LocalDate, to: LocalDate): List<HealthDayEntity> =
+        json("/hrv-service/hrv/daily/$from/$to")?.let(GarminJson::hrv).orEmpty()
+
+    override suspend fun weight(from: LocalDate, to: LocalDate): List<HealthDayEntity> =
+        json("/weight-service/weight/range/$from/$to")?.let(GarminJson::weight).orEmpty()
+
+    override suspend fun bodyBattery(from: LocalDate, to: LocalDate): List<GarminBatteryCurve> =
+        json("/wellness-service/wellness/bodyBattery/reports/daily?startDate=$from&endDate=$to")
+            ?.let(GarminJson::bodyBattery).orEmpty()
+
+    override suspend fun dayDetail(date: LocalDate): HealthDayEntity? =
+        json("/usersummary-service/usersummary/daily?calendarDate=$date")?.let(GarminJson::dayDetail)
+
+    override suspend fun fitnessAge(date: LocalDate): HealthDayEntity? =
+        json("/fitnessage-service/fitnessage/v2/$date")?.let { GarminJson.fitnessAge(it, date) }
+
+    override suspend fun dayHeartRate(date: LocalDate): List<Pair<Long, Int>> =
+        json("/wellness-service/wellness/dailyHeartRate?date=$date")?.let(GarminJson::dayHeartRate).orEmpty()
 
     override suspend fun hrZones(): GarminHrZones? =
-        GarminJson.hrZones(get("/biometric-service/heartRateZones/v2").text())
+        json("/biometric-service/heartRateZones/v2")?.let(GarminJson::hrZones)
+
+    /** Тело ответа JSON; null — ответа нет (204 или 404: таких данных Garmin не заводил). */
+    private suspend fun json(path: String): String? =
+        get(path, missingIsEmpty = true).text().takeIf { it.isNotBlank() }
 
     /**
      * GET с токеном; если токен отклонён, один раз получает новый и повторяет запрос.
-     * При [missingIsEmpty] ответ 404 — не сбой, а пустой ответ: у активности может не быть файла.
+     * При [missingIsEmpty] ответ 404 — не сбой, а пустой ответ: файла или данных может не быть.
+     * Прочий код ошибки — [GarminHttpException]: он касается одного адреса, а не всей синхронизации.
+     * То же для 403: токен по ключу получен, значит, закрыт только этот адрес (например, у ключа нет
+     * к нему доступа); законченный ключ отклоняется ещё при получении токена.
      */
     private suspend fun get(path: String, accept: String = "application/json", missingIsEmpty: Boolean = false): ByteArray {
         var token = auth.token()
@@ -62,9 +85,9 @@ class HttpGarminApi(private val auth: GarminAuth) : GarminApi {
                 code in 200..299 -> return body
                 code == 404 && missingIsEmpty -> return ByteArray(0)
                 code == 401 && attempt == 0 -> token = auth.refreshToken()
-                code == 401 || code == 403 -> throw GarminAuthException()
+                code == 401 -> throw GarminAuthException()
                 code == 429 -> throw GarminRateLimitException()
-                else -> throw IOException("Garmin $code: ${body.text().take(300)}")
+                else -> throw GarminHttpException(code, body.text().take(300))
             }
         }
         throw GarminAuthException()

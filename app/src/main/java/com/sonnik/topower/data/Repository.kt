@@ -349,6 +349,8 @@ class Repository(
                 measurements = dao.allMeasurements(),
                 hrCurves = dao.allHrCurves(),
                 healthDays = dao.allHealthDays(),
+                watchActivities = dao.allWatchActivities(),
+                dayCurves = dao.allDayCurves(),
                 exercisePack = settings?.exercisePack,
             )
         )
@@ -369,6 +371,8 @@ class Repository(
             dao.clearEquipment()
             dao.clearMeasurements()
             dao.clearHealthDays()
+            dao.clearWatchActivities()
+            dao.clearDayCurves()
             dao.insertEquipment(backup.equipment)
             dao.insertExercises(backup.exercises)
             dao.insertWorkouts(backup.workouts)
@@ -379,6 +383,8 @@ class Repository(
             dao.insertMeasurements(backup.measurements)
             dao.insertHrCurves(backup.hrCurves)
             dao.insertHealthDays(backup.healthDays)
+            dao.insertWatchActivities(backup.watchActivities)
+            dao.insertDayCurves(backup.dayCurves)
         }
         // Копия из старой версии: добавляем наборы упражнений и новые мышцы, которых в ней ещё не было.
         settings?.let { s ->
@@ -427,8 +433,27 @@ class Repository(
     suspend fun saveHealthDays(days: List<HealthDayEntity>, time: Long = now()) =
         dao.upsertHealthDays(days.map { it.copy(updatedAt = time) })
 
+    /**
+     * Складывает показатели суток, пришедшие разными ответами Garmin: каждый ответ несёт свою
+     * группу полей. Чего в ответе нет, остаётся от уже сохранённого дня; день без единого
+     * измерения не сохраняется.
+     */
+    suspend fun mergeHealthDays(parts: List<HealthDayEntity>, time: Long = now()) = db.withTransaction {
+        parts.filter { it.hasData }.groupBy { it.date }.forEach { (date, fragments) ->
+            val merged = fragments.drop(1).fold(fragments.first().fillFrom(dao.healthDay(date))) { saved, part -> part.fillFrom(saved) }
+            dao.upsertHealthDays(listOf(merged.copy(updatedAt = time)))
+        }
+    }
+
     suspend fun healthDays(from: LocalDate, to: LocalDate): List<HealthDayEntity> =
         dao.healthDaysBetween(from.toString(), to.toString())
+
+    suspend fun saveWatchActivities(activities: List<WatchActivityEntity>) = dao.upsertWatchActivities(activities)
+
+    suspend fun saveDayCurves(curves: List<DayCurveEntity>, time: Long = now()) =
+        dao.upsertDayCurves(curves.map { it.copy(updatedAt = time) })
+
+    suspend fun dayCurves(kind: Int): List<DayCurveEntity> = dao.dayCurves(kind)
 }
 
 /**
@@ -451,4 +476,6 @@ private const val DAY_MS = 86_400_000L
 /** Таблицы, изменения которых видны приложениям экосистемы. */
 private val TRAINING_TABLES = arrayOf("workouts", "workout_exercises", "sets", "exercises", "measurements")
 
-private val OTHER_BACKUP_TABLES = arrayOf("templates", "template_exercises", "equipment", "hr_curves", "health_days")
+private val OTHER_BACKUP_TABLES = arrayOf(
+    "templates", "template_exercises", "equipment", "hr_curves", "health_days", "watch_activities", "day_curves",
+)

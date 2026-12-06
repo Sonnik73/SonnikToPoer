@@ -20,8 +20,10 @@ import com.sonnik.topower.domain.Muscle
         MeasurementEntity::class,
         HrCurveEntity::class,
         HealthDayEntity::class,
+        WatchActivityEntity::class,
+        DayCurveEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -134,6 +136,50 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
+/**
+ * Колонки, которые v10 добавляет к `health_days`, — «имя ТИП». Они должны совпадать с новыми
+ * полями [HealthDayEntity]; это сверяет `MigrationTest`.
+ */
+val HEALTH_DAY_EXTRA_COLUMNS: List<String> = listOf(
+    "sleepScores TEXT", "awakeCount INTEGER", "sleepHr INTEGER", "sleepStress INTEGER", "sleepSpo2 INTEGER",
+    "sleepSpo2Min INTEGER", "sleepRespiration INTEGER", "sleepNeedMin INTEGER",
+    "minHr INTEGER", "maxHr INTEGER", "hrvWeek INTEGER", "hrvBalancedLow INTEGER", "hrvBalancedHigh INTEGER",
+    "maxStress INTEGER", "stressQualifier TEXT", "restStressMin INTEGER", "highStressMin INTEGER",
+    "bodyBatteryMin INTEGER", "bodyBatteryLatest INTEGER", "bodyBatteryAtWake INTEGER", "bodyBatteryCharged INTEGER",
+    "bodyBatteryDrained INTEGER",
+    "stepGoal INTEGER", "distanceM INTEGER", "floorsUp INTEGER", "floorsDown INTEGER",
+    "moderateMin INTEGER", "vigorousMin INTEGER", "sedentaryMin INTEGER", "activeMin INTEGER", "highlyActiveMin INTEGER",
+    "restingKcal INTEGER", "totalKcal INTEGER", "spo2Avg INTEGER", "spo2Min INTEGER",
+    "respirationAvg INTEGER", "respirationMin INTEGER", "respirationMax INTEGER", "waterMl INTEGER", "waterGoalMl INTEGER",
+    "weightKg REAL", "bmi REAL", "bodyFatPct REAL", "muscleKg REAL",
+    "fitnessAge REAL", "fitnessAgeGoal REAL", "fitnessAgeChrono INTEGER",
+)
+
+/** v10: все показатели часов за сутки, активности часов и кривые за день. */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        HEALTH_DAY_EXTRA_COLUMNS.forEach { column ->
+            val name = column.substringBefore(' ')
+            db.execSQL("ALTER TABLE `health_days` ADD COLUMN `$name` ${column.substringAfter(' ')}")
+        }
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `watch_activities` (`id` INTEGER NOT NULL, `startAt` INTEGER NOT NULL, " +
+                "`typeKey` TEXT NOT NULL, `name` TEXT, `elapsedSec` INTEGER, `movingSec` INTEGER, `distanceM` INTEGER, " +
+                "`calories` INTEGER, `avgHr` INTEGER, `maxHr` INTEGER, `hrZones` TEXT, `elevationGainM` INTEGER, " +
+                "`avgSpeedMps` REAL, `maxSpeedMps` REAL, `steps` INTEGER, `aerobicTe` REAL, `anaerobicTe` REAL, " +
+                "`trainingLoad` REAL, `avgStress` INTEGER, `batteryDrained` INTEGER, `manual` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_watch_activities_startAt` ON `watch_activities` (`startAt`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `day_curves` (`date` TEXT NOT NULL, `kind` INTEGER NOT NULL, " +
+                "`startAt` INTEGER NOT NULL, `stepMs` INTEGER NOT NULL, `points` TEXT NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`date`, `kind`))"
+        )
+    }
+}
+
 val MIGRATIONS = arrayOf(
-    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
+    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+    MIGRATION_8_9, MIGRATION_9_10,
 )

@@ -85,6 +85,7 @@ import kotlinx.coroutines.launch
 fun WorkoutHomeScreen(
     openWorkout: (String) -> Unit,
     openTemplate: (String) -> Unit,
+    openHealth: (String) -> Unit,
 ) {
     val repo = LocalRepository.current
     val scope = rememberCoroutineScope()
@@ -137,8 +138,8 @@ fun WorkoutHomeScreen(
         ) {
             item { WeekHero(onStart = { start(null) }) }
             item { MuscleStatusCard() }
-            // Готовность организма по данным часов; без синхронизации с Garmin карточки нет.
-            item { ReadinessCard() }
+            // Показатели часов за последние сутки; без синхронизации с Garmin карточки нет.
+            item { ReadinessCard(onOpen = openHealth) }
             item { MeasurementsCard() }
             if (active.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.active_workouts)) }

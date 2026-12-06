@@ -379,6 +379,46 @@ class ScreenshotTest {
         waitText("Нагрузка по пульсу за неделю")
     }
 
+    @Test fun healthDay() = shoot("45-health-day") {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        inBackground { seedGarminData(app.repository, app.settings) }
+        listWith("Состояние мышц").performScrollToNode(hasText("Провести замеры"))
+        waitText("Шаги", substring = true)
+        click("Готовность")
+        waitText("Активность за день")
+    }
+
+    @Test fun healthSleep() = shoot("46-health-sleep") {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        inBackground { seedGarminData(app.repository, app.settings) }
+        listWith("Состояние мышц").performScrollToNode(hasText("Провести замеры"))
+        waitText("Шаги", substring = true)
+        click("Готовность")
+        waitText("Активность за день")
+        listWith("Активность за день").performScrollToNode(hasText("Оценки по составляющим"))
+        waitText("Оценки по составляющим")
+    }
+
+    @Test fun healthPulse() = shoot("48-health-pulse") {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        inBackground { seedGarminData(app.repository, app.settings) }
+        listWith("Состояние мышц").performScrollToNode(hasText("Провести замеры"))
+        waitText("Шаги", substring = true)
+        click("Готовность")
+        waitText("Активность за день")
+        listWith("Активность за день").performScrollToNode(hasText("Заряжено", substring = true))
+        waitText("Заряжено", substring = true)
+    }
+
+    @Test fun statsWellness() = shoot("47-stats-wellness") {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        inBackground { seedGarminData(app.repository, app.settings) }
+        tab("Stats")
+        waitText("Общая статистика")
+        listWith("Общая статистика").performScrollToNode(hasText("Шаги за день"))
+        waitText("Шаги за день")
+    }
+
     @Test
     @Config(qualifiers = "+night")
     fun workoutDark() = shoot("09-workout-dark") {

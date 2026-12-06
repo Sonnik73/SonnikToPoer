@@ -1,6 +1,7 @@
 package com.sonnik.topower.domain
 
 import com.sonnik.topower.data.HR_ZONE_COUNT
+import com.sonnik.topower.data.WatchActivityEntity
 import com.sonnik.topower.data.WorkoutEntity
 import java.time.Instant
 import java.time.LocalDate
@@ -136,16 +137,30 @@ fun medianOf(values: List<Int>): Int? {
 fun zoneLoad(zoneSeconds: List<Int>): Int =
     zoneSeconds.take(HR_ZONE_COUNT).mapIndexed { i, seconds -> seconds / 60.0 * (i + 1) }.sum().roundToInt()
 
-/** Недельная нагрузка по пульсу — ровно [weeks] недель, последняя текущая. */
 data class WeekLoad(val weekStart: LocalDate, val points: Int)
 
-fun weeklyLoad(workouts: List<WorkoutEntity>, today: LocalDate, zone: ZoneId, weeks: Int = 12): List<WeekLoad> {
+/**
+ * Недельная нагрузка по пульсу — ровно [weeks] недель, последняя текущая. Считаются тренировки
+ * с зонами пульса и активности часов ([activities]), у которых есть зоны: привязанная к тренировке
+ * активность уже входит в неё, внесённая руками пульса не имеет.
+ */
+fun weeklyLoad(
+    workouts: List<WorkoutEntity>,
+    activities: List<WatchActivityEntity>,
+    today: LocalDate,
+    zone: ZoneId,
+    weeks: Int = 12,
+): List<WeekLoad> {
     val thisWeek = weekStart(today)
     val byWeek = HashMap<LocalDate, Int>()
-    workouts.forEach { workout ->
-        val zones = workout.hrZoneSeconds ?: return@forEach
-        val week = weekStart(Instant.ofEpochMilli(workout.startedAt).atZone(zone).toLocalDate())
+    fun add(startAt: Long, zones: List<Int>) {
+        val week = weekStart(Instant.ofEpochMilli(startAt).atZone(zone).toLocalDate())
         byWeek[week] = (byWeek[week] ?: 0) + zoneLoad(zones)
+    }
+    workouts.forEach { workout -> workout.hrZoneSeconds?.let { add(workout.startedAt, it) } }
+    val linked = workouts.mapNotNull { it.garminActivityId }.toSet()
+    activities.filter { it.id !in linked && !it.manual }.forEach { activity ->
+        activity.hrZoneSeconds?.let { add(activity.startAt, it) }
     }
     return (weeks - 1 downTo 0).map { back ->
         val start = thisWeek.minusWeeks(back.toLong())

@@ -13,10 +13,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.io.File
+import java.lang.reflect.Modifier
 
 /** Проверяет, что обновление приложения не теряет записанные тренировки. */
 @RunWith(AndroidJUnit4::class)
@@ -76,6 +78,76 @@ class MigrationTest {
             }
         } finally {
             db.close()
+        }
+    }
+
+    /** v10: у дня появляются новые показатели, активности часов и кривые за день; записанное не трогается. */
+    @Test
+    fun migrate9To10AddsAllWatchData() {
+        createDatabase(9).apply {
+            execSQL("INSERT INTO health_days (date, sleepSec, restingHr, steps, activeKcal, updatedAt) VALUES ('2026-12-05', 26100, 54, 8123, 420, 1)")
+            close()
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(*MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            runBlocking {
+                val day = db.dao().allHealthDays().single()
+                assertEquals(26100, day.sleepSec)
+                assertEquals(8123, day.steps)
+                assertEquals(1L, day.updatedAt)
+                // Новые колонки на месте и пусты.
+                assertNull(day.sleepScores)
+                assertNull(day.hrvWeek)
+                assertNull(day.weightKg)
+                assertNull(day.fitnessAgeChrono)
+
+                db.dao().upsertHealthDays(listOf(day.copy(hrvWeek = 48, weightKg = 82.4, stressQualifier = "calm")))
+                val updated = db.dao().healthDay("2026-12-05")!!
+                assertEquals(48, updated.hrvWeek)
+                assertEquals(82.4, updated.weightKg!!, 1e-12)
+                assertEquals("calm", updated.stressQualifier)
+                assertEquals(8123, updated.steps)
+
+                db.dao().upsertWatchActivities(listOf(WatchActivityEntity(id = 555, startAt = 1000, typeKey = "walking", name = "Прогулка", distanceM = 3200)))
+                assertEquals(listOf("walking"), db.dao().allWatchActivities().map { it.typeKey })
+
+                val curve = DayCurveEntity(date = "2026-12-05", kind = CURVE_DAY_HR, startAt = 1000, stepMs = 60_000, points = "AQI=", updatedAt = 5)
+                db.dao().upsertDayCurves(listOf(curve))
+                assertEquals(5L, db.dao().dayCurves(CURVE_DAY_HR).single().updatedAt)
+                assertTrue(db.dao().dayCurves(CURVE_DAY_BATTERY).isEmpty())
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    /** Список колонок миграции — в точности новые поля дня: иначе часть показателей тихо не сохранялась бы. */
+    @Test
+    fun healthDayExtraColumnsMatchEntity() {
+        val schema9 = Json.parseToJsonElement(File("schemas/com.sonnik.topower.data.AppDatabase/9.json").readText())
+            .jsonObject["database"]!!.jsonObject
+        val oldColumns = schema9["entities"]!!.jsonArray
+            .map { it.jsonObject }
+            .single { it["tableName"]!!.jsonPrimitive.content == "health_days" }["fields"]!!.jsonArray
+            .map { it.jsonObject["columnName"]!!.jsonPrimitive.content }
+            .toSet()
+        val entity = HealthDayEntity::class.java
+        val newFields = entity.declaredFields.filter { !Modifier.isStatic(it.modifiers) }.map { it.name }.toSet() - oldColumns
+        assertEquals(newFields, HEALTH_DAY_EXTRA_COLUMNS.map { it.substringBefore(' ') }.toSet())
+
+        HEALTH_DAY_EXTRA_COLUMNS.forEach { column ->
+            val name = column.substringBefore(' ')
+            val fieldType = entity.getDeclaredField(name).type.name
+            val type = when (fieldType) {
+                "java.lang.Integer", "java.lang.Long" -> "INTEGER"
+                "java.lang.Double" -> "REAL"
+                "java.lang.String" -> "TEXT"
+                else -> throw AssertionError("Неизвестный тип поля $name: $fieldType")
+            }
+            assertEquals(name, type, column.substringAfter(' '))
         }
     }
 

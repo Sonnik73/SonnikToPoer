@@ -37,11 +37,25 @@ class HealthDataBackupTest {
         val workout = WorkoutEntity(startedAt = start, garminActivityId = 42L, hrZones = "600,1200,900,300,0")
         db.dao().upsertWorkout(workout)
         repo.saveHrCurve(workout.id, resampleHeartRate(listOf(start to 120, start + 1000 to 125))!!)
-        repo.saveHealthDays(listOf(HealthDayEntity(date = "2026-12-05", sleepSec = 26_100, restingHr = 54, steps = 8000)), time = 1_000)
+        repo.saveHealthDays(
+            listOf(
+                HealthDayEntity(
+                    date = "2026-12-05", sleepSec = 26_100, restingHr = 54, steps = 8000,
+                    hrvWeek = 48, weightKg = 82.4, sleepScores = """{"deepSleep":90}""",
+                )
+            ),
+            time = 1_000,
+        )
+        repo.saveWatchActivities(
+            listOf(WatchActivityEntity(id = 555, startAt = start, typeKey = "walking", name = "Прогулка", distanceM = 3200, manual = true))
+        )
+        repo.saveDayCurves(listOf(DayCurveEntity(date = "2026-12-05", kind = CURVE_DAY_BATTERY, startAt = start, stepMs = 300_000, points = "AQID")), time = 2_000)
 
         val json = repo.exportBackup()
         db.dao().clearHrCurves()
         db.dao().clearHealthDays()
+        db.dao().clearWatchActivities()
+        db.dao().clearDayCurves()
         repo.importBackup(json)
 
         val restored = db.dao().getWorkout(workout.id)!!
@@ -52,10 +66,26 @@ class HealthDataBackupTest {
         assertEquals(26_100, day.sleepSec)
         assertEquals(54, day.restingHr)
         assertEquals(8000, day.steps)
+        assertEquals(48, day.hrvWeek)
+        assertEquals(82.4, day.weightKg!!, 1e-12)
+        assertEquals("""{"deepSleep":90}""", day.sleepScores)
+        assertEquals(1_000L, day.updatedAt)
+
+        val activity = db.dao().allWatchActivities().single()
+        assertEquals("walking", activity.typeKey)
+        assertEquals("Прогулка", activity.name)
+        assertTrue(activity.manual)
+        val curve = db.dao().allDayCurves().single()
+        assertEquals(CURVE_DAY_BATTERY, curve.kind)
+        assertEquals(300_000, curve.stepMs)
+        assertEquals(2_000L, curve.updatedAt)
+        assertEquals(listOf(1, 2, 3), curve.toSeries().bpm.map { it.toInt() })
 
         // Копия старой версии без данных с часов восстанавливается и заменяет имеющиеся.
         repo.importBackup("""{"app":"SonnikToPower","formatVersion":2}""")
         assertTrue(db.dao().allHealthDays().isEmpty())
         assertTrue(db.dao().allHrCurves().isEmpty())
+        assertTrue(db.dao().allWatchActivities().isEmpty())
+        assertTrue(db.dao().allDayCurves().isEmpty())
     }
 }

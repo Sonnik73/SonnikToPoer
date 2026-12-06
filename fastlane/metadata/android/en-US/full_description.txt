@@ -23,7 +23,7 @@ A strength training log that needs no internet, ads, trackers or sign-up. All da
 <ul>
 <li>Records, estimated 1RM, progress charts, volume, plateau hints</li>
 <li>Smartwatch data entered manually: heart rate, duration, calories</li>
-<li>Garmin watches (GitHub version): sync over the official Garmin Connect API with your own key — heart-rate curve with zones, recovery after sets, sleep and a readiness score</li>
+<li>Garmin watches (GitHub version): sync over the official Garmin Connect API with your own key — heart-rate curve with zones, recovery after sets, sleep, a readiness score and daily metrics: steps, heart rate and Body Battery through the day, stress, watch activities</li>
 <li>A "Share results" card with your week</li>
 <li>JSON backup, CSV export and a backup file on Google Drive via the Save to… dialog — no Google sign-in</li>
 <li>Themes: light, dark, black background and seven palettes</li>
