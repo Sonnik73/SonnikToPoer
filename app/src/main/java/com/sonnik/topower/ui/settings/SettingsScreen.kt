@@ -145,6 +145,7 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            GarminSettings()
             DriveBackupSettings()
             SectionCard {
                 Text(stringResource(R.string.about_title), style = MaterialTheme.typography.titleMedium)

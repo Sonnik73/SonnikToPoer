@@ -64,10 +64,21 @@ data class WorkoutEntity(
     val avgHeartRate: Int? = null,
     val watchDurationSec: Int? = null,
     val calories: Int? = null,
+    /** Активность Garmin, из которой данные с часов взяты сами; null — тренировка не привязана. */
+    val garminActivityId: Long? = null,
+    /** Секунды в зонах пульса 1–5 через запятую — из Garmin; null — зоны не записаны. */
+    val hrZones: String? = null,
 ) {
     val hasWatchData: Boolean
         get() = maxHeartRate != null || avgHeartRate != null || watchDurationSec != null || calories != null
+
+    /** [hrZones] числами: пять секунд в зонах пульса; null — зоны не записаны или их не пять. */
+    val hrZoneSeconds: List<Int>?
+        get() = hrZones?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == HR_ZONE_COUNT }
 }
+
+/** Число зон пульса, как у Garmin. */
+const val HR_ZONE_COUNT = 5
 
 @Serializable
 @Entity(
@@ -214,6 +225,60 @@ data class MeasurementEntity(
     val takenAt: Long,
     val part: String,
     val valueCm: Double,
+)
+
+/**
+ * Пульс тренировки по секундам. [bpm] — Base64, по байту на каждый шаг сетки от [startAt];
+ * 0 — отсчёта не было. Часы пишут отсчёты то чаще, то реже, поэтому кривая приводится к ровной сетке.
+ */
+@Serializable
+@Entity(
+    tableName = "hr_curves",
+    foreignKeys = [
+        ForeignKey(
+            entity = WorkoutEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["workoutId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("workoutId")],
+)
+data class HrCurveEntity(
+    @PrimaryKey val workoutId: String,
+    val startAt: Long,
+    val stepMs: Int,
+    val bpm: String,
+)
+
+/** Сутки по данным Garmin; [date] — «YYYY-MM-DD». Сон — ночь, закончившаяся в этот день. */
+@Serializable
+@Entity(tableName = "health_days")
+data class HealthDayEntity(
+    @PrimaryKey val date: String,
+    val sleepStartAt: Long? = null,
+    val sleepEndAt: Long? = null,
+    val sleepSec: Int? = null,
+    val deepSec: Int? = null,
+    val lightSec: Int? = null,
+    val remSec: Int? = null,
+    val awakeSec: Int? = null,
+    val napSec: Int? = null,
+    /** Оценка сна Garmin 0–100. */
+    val sleepScore: Int? = null,
+    /** Пульс покоя за день. */
+    val restingHr: Int? = null,
+    /** Средний стресс за день, 0–100. */
+    val avgStress: Int? = null,
+    /** Наибольший уровень Body Battery за день и уровень перед сном. */
+    val bodyBatteryMax: Int? = null,
+    val bodyBatteryEnd: Int? = null,
+    /** Средняя HRV за ночь, мс, и её статус по Garmin (BALANCED, LOW…). */
+    val hrv: Int? = null,
+    val hrvStatus: String? = null,
+    val steps: Int? = null,
+    val activeKcal: Int? = null,
+    val updatedAt: Long = now(),
 )
 
 // ---- Результаты запросов ----

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.sonnik.topower.garmin.GarminActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -53,6 +54,31 @@ class WorkoutDataTest {
         val resumed = db.dao().getWorkout(id)!!
         assertNull(resumed.finishedAt)
         assertEquals("Хорошо пошло", resumed.note)
+    }
+
+    /** Привязка к Garmin заполняет данные с часов, только если они ещё не внесены вручную. */
+    @Test fun garminLinkFillsOnlyEmptyWatchData() = runBlocking {
+        val manual = repo.startWorkout(null)
+        val auto = repo.startWorkout(null)
+        repo.setWorkoutWatch(manual, maxHr = 170, avgHr = 130, durationSec = 3000, calories = 400)
+        val activity = GarminActivity(77, 1_000L, 3661.4, 128, 165, 430, "strength_training", listOf(600, 1200, 900, 300, 0))
+
+        repo.linkGarminActivity(manual, activity)
+        repo.linkGarminActivity(auto, activity)
+
+        val m = db.dao().getWorkout(manual)!!
+        assertEquals(170, m.maxHeartRate)
+        assertEquals(3000, m.watchDurationSec)
+        assertEquals(77L, m.garminActivityId)
+        val a = db.dao().getWorkout(auto)!!
+        assertEquals(165, a.maxHeartRate)
+        assertEquals(128, a.avgHeartRate)
+        assertEquals(3661, a.watchDurationSec)
+        assertEquals(430, a.calories)
+        assertEquals(listOf(600, 1200, 900, 300, 0), a.hrZoneSeconds)
+        // Без записи зон у активности колонка остаётся пустой.
+        repo.linkGarminActivity(manual, activity.copy(hrZones = null))
+        assertNull(db.dao().getWorkout(manual)!!.hrZones)
     }
 
     /** Завершение — временем последнего подхода: забытая или открытая заново тренировка не «закончена только что». */

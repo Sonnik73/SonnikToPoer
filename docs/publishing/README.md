@@ -20,7 +20,7 @@ Category: Sports & Health
 
 Short description: Offline workout log: progress, personal records and muscle recovery.
 
-No ads, no trackers. Works offline; the network is optional — update checks on GitHub and dated backups to Google Drive (sign-in uses Google Play Services: NonFreeDep). A separate "fdroid" flavor without Google libraries and without network access is built for F-Droid.
+No ads, no trackers. Works offline; the network is optional — update checks on GitHub, dated backups to Google Drive (sign-in uses Google Play Services: NonFreeDep), and Garmin Connect sync through the user's own API key entered in Settings. A separate "fdroid" flavor without Google libraries and without network access is built for F-Droid.
 Interface in Russian and English.
 ```
 
@@ -34,6 +34,7 @@ Interface in Russian and English.
 | Проверка обновлений на GitHub | есть | нет, обновляет клиент F-Droid |
 | Разрешение `INTERNET` | есть | нет |
 | Копия файлом на Google Диске через «Сохранить в…» | есть | есть (без входа, через приложение Диска) |
+| Синхронизация с Garmin Connect (Personal API) | есть — после ввода своего ключа API | нет |
 
 CI собирает обе и проверяет, что в `fdroid` нет классов `com.google.android.gms` и разрешения на сеть
 (шаг «Check F-Droid build»). В релизы GitHub идёт `full`.

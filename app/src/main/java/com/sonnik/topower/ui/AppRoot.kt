@@ -136,13 +136,18 @@ fun AppRoot() {
     WhatsNewOnUpdate(openChangelog = { open(Routes.CHANGELOG) })
     BodyTypeQuestion()
     // Новая версия на GitHub: проверка при входе (не чаще раза в 6 часов) и окна ручной проверки.
-    val updates = (LocalContext.current.applicationContext as SonnikApp).updates
+    val app = LocalContext.current.applicationContext as SonnikApp
+    val updates = app.updates
     LaunchedEffect(Unit) {
         if (Flavor.UPDATE_CHECKS) {
             // Скачанное в прошлый раз обновление сначала доводим до установщика, потом проверяем новый выпуск.
             updates.offerPendingInstall()
             updates.checkIfDue()
         }
+    }
+    // Данные с часов Garmin — при входе в приложение, если прошло больше часа с прошлой синхронизации.
+    LaunchedEffect(Unit) {
+        if (Flavor.GARMIN) app.garmin.launchSyncIfDue()
     }
     UpdateDialogs(updates, openChangelog = { open(Routes.CHANGELOG) })
 

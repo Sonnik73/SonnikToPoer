@@ -36,6 +36,8 @@ import com.sonnik.topower.domain.activityBuckets
 import com.sonnik.topower.domain.computeOverallStats
 import com.sonnik.topower.domain.formatDuration
 import com.sonnik.topower.domain.formatNumber
+import com.sonnik.topower.domain.loadIncrease
+import com.sonnik.topower.domain.weeklyLoad
 import com.sonnik.topower.ui.LocalRepository
 import com.sonnik.topower.ui.common.BarChart
 import com.sonnik.topower.ui.common.ChartPoint
@@ -47,6 +49,8 @@ import com.sonnik.topower.ui.common.SectionTitle
 import com.sonnik.topower.ui.common.StatDelta
 import com.sonnik.topower.ui.common.StatRow
 import com.sonnik.topower.ui.common.kg
+import com.sonnik.topower.ui.health.healthDaysFrom
+import com.sonnik.topower.ui.health.healthStats
 import com.sonnik.topower.ui.share.ShareResultsButton
 import com.sonnik.topower.ui.workout.formatHoursMinutes
 import java.time.Instant
@@ -64,6 +68,7 @@ fun StatsScreen(openExercise: (String) -> Unit) {
     val workouts by remember { repo.dao.observeWorkouts() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val exercises by remember { repo.dao.observeExercises(includeArchived = true) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val healthDays by remember { repo.dao.observeHealthDays() }.collectAsStateWithLifecycle(initialValue = emptyList())
     var period by rememberSaveable { mutableStateOf(StatsPeriod.ALL) }
 
     ScreenScaffold(
@@ -121,6 +126,8 @@ fun StatsScreen(openExercise: (String) -> Unit) {
             maxOf(1.0, (today.toEpochDay() - firstDay.toEpochDay() + 1) / 7.0)
         }
         val (bucketUnit, buckets) = remember(workoutDates, period) { activityBuckets(workoutDates, period, today, zone) }
+        // Нагрузка по пульсу за последние 12 недель; зоны тренировкам приносит синхронизация с часами.
+        val hrWeeks = remember(workouts, today) { weeklyLoad(workouts, today, zone) }
         val workoutsPerExercise = remember(periodSets) {
             periodSets.filter { !it.set.isWarmup }.groupBy { it.exerciseId }.mapValues { (_, v) -> v.map { it.workoutId }.distinct().size }
         }
@@ -204,6 +211,35 @@ fun StatsScreen(openExercise: (String) -> Unit) {
                     )
                 }
             }
+            // Раздел показывается, только если хотя бы у одной тренировки есть зоны пульса.
+            if (hrWeeks.any { it.points > 0 }) {
+                item {
+                    SectionCard {
+                        Text(stringResource(R.string.stat_hr_load), style = MaterialTheme.typography.titleSmall)
+                        BarChart(
+                            values = hrWeeks.map { it.points },
+                            barLabels = hrWeeks.map { it.weekStart.format(dayFormat) },
+                        )
+                        Text(
+                            stringResource(R.string.hr_load_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        loadIncrease(hrWeeks)?.let { percent ->
+                            Text(
+                                stringResource(R.string.stat_hr_load_warning, percent),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+            }
+            // Сон и восстановление — дневные показатели с часов; только если синхронизация их приносила.
+            healthStats(
+                current = healthDaysFrom(healthDays, start, Long.MAX_VALUE, zone),
+                previous = prevStart?.let { healthDaysFrom(healthDays, it, start, zone) }.orEmpty(),
+            )
             item {
                 SectionCard {
                     val title = when (bucketUnit) {

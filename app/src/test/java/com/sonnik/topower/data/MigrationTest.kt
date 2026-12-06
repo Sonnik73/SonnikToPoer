@@ -41,6 +41,45 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate8To9AddsGarminData() {
+        createDatabase(8).apply {
+            execSQL(
+                "INSERT INTO workouts (id, startedAt, finishedAt, bodyWeight, note, updatedAt, maxHeartRate, avgHeartRate, watchDurationSec, calories) " +
+                    "VALUES ('w1', 1000, 2000, 80.5, '', 1, 150, 120, 3600, 400)"
+            )
+            close()
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(*MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            runBlocking {
+                val w = db.dao().allWorkouts().single()
+                assertEquals(80.5, w.bodyWeight!!, 1e-9)
+                assertEquals(150, w.maxHeartRate)
+                assertEquals(3600, w.watchDurationSec)
+                assertNull(w.garminActivityId)
+                assertNull(w.hrZones)
+                assertEquals(0, db.dao().allHrCurves().size)
+                assertEquals(0, db.dao().allHealthDays().size)
+
+                db.dao().linkGarminActivity("w1", 42, "600,1200,900,300,0", null, null, null, null, 2)
+                db.dao().upsertHrCurve(HrCurveEntity(workoutId = "w1", startAt = 1000, stepMs = 1000, bpm = "AQI="))
+                db.dao().upsertHealthDays(listOf(HealthDayEntity(date = "2026-12-05", sleepSec = 28800)))
+
+                val linked = db.dao().allWorkouts().single()
+                assertEquals(42L, linked.garminActivityId)
+                assertEquals(listOf(600, 1200, 900, 300, 0), linked.hrZoneSeconds)
+                assertEquals(1000L, db.dao().allHrCurves().single().startAt)
+                assertEquals(28800, db.dao().allHealthDays().single().sleepSec)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun migrate7To8AddsMeasurements() {
         createDatabase(7).apply {
             execSQL("INSERT INTO workouts (id, startedAt, finishedAt, bodyWeight, note, updatedAt) VALUES ('w1', 1000, 2000, 80.5, '', 1)")

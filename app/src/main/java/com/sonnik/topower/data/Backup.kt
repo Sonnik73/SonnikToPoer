@@ -22,6 +22,9 @@ data class BackupFile(
     val measurements: List<MeasurementEntity> = emptyList(),
     /** С 1.43: какие наборы упражнений по умолчанию уже добавлены; null — копия старой версии. */
     val exercisePack: Int? = null,
+    /** С 1.52: пульс тренировок по секундам и дневные показатели из Garmin; в старых копиях их нет. */
+    val hrCurves: List<HrCurveEntity> = emptyList(),
+    val healthDays: List<HealthDayEntity> = emptyList(),
 )
 
 class InvalidBackupException(message: String) : Exception(message)

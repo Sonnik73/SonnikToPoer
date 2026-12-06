@@ -340,6 +340,45 @@ class ScreenshotTest {
         waitText("Таймер отдыха")
     }
 
+    // Данные Garmin сидируются внутри этих четырёх тестов — остальные кадры остаются прежними.
+
+    @Test fun readiness() = shoot("41-readiness") {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        inBackground { seedGarminData(app.repository, app.settings) }
+        // Карточка стоит ниже схемы мышц и собирается, только когда её прокрутили в кадр.
+        listWith("Состояние мышц").performScrollToNode(hasText("Провести замеры"))
+        waitText("Пульс покоя 53", substring = true)
+    }
+
+    @Test fun workoutHeartRate() = shoot("42-workout-hr") {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        inBackground { seedGarminData(app.repository, app.settings) }
+        openActiveWorkout()
+        waitText("Пульс на тренировке")
+        listWith("Пульс на тренировке").performScrollToNode(hasText("Время в зонах, мин"))
+        waitText("Время в зонах, мин")
+    }
+
+    @Test fun statsSleep() = shoot("43-stats-sleep") {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        inBackground { seedGarminData(app.repository, app.settings) }
+        tab("Stats")
+        waitText("Общая статистика")
+        val list = listWith("Общая статистика")
+        list.performScrollToNode(hasText("Сон и восстановление"))
+        list.performScrollToNode(hasText("Пульс покоя, уд/мин"))
+        waitText("Пульс покоя, уд/мин")
+    }
+
+    @Test fun statsHrLoad() = shoot("44-stats-hr-load") {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        inBackground { seedGarminData(app.repository, app.settings) }
+        tab("Stats")
+        waitText("Общая статистика")
+        listWith("Общая статистика").performScrollToNode(hasText("Нагрузка по пульсу за неделю"))
+        waitText("Нагрузка по пульсу за неделю")
+    }
+
     @Test
     @Config(qualifiers = "+night")
     fun workoutDark() = shoot("09-workout-dark") {

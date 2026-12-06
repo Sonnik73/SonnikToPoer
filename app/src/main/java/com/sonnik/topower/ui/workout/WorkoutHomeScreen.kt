@@ -57,6 +57,7 @@ import com.sonnik.topower.R
 import com.sonnik.topower.data.TemplateSummary
 import com.sonnik.topower.ui.LocalRepository
 import com.sonnik.topower.ui.common.ScreenScaffold
+import com.sonnik.topower.ui.health.ReadinessCard
 import com.sonnik.topower.ui.measurements.MeasurementsCard
 import com.sonnik.topower.ui.muscles.MuscleStatusCard
 import com.sonnik.topower.ui.muscles.muscleName
@@ -136,6 +137,8 @@ fun WorkoutHomeScreen(
         ) {
             item { WeekHero(onStart = { start(null) }) }
             item { MuscleStatusCard() }
+            // Готовность организма по данным часов; без синхронизации с Garmin карточки нет.
+            item { ReadinessCard() }
             item { MeasurementsCard() }
             if (active.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.active_workouts)) }

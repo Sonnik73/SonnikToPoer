@@ -177,6 +177,78 @@
     <string name="version">Version %s</string>
     <string name="language_hint">The app language follows the system language (Russian or English).</string>
 
+    <!-- Garmin -->
+    <string name="garmin_title">Garmin</string>
+    <string name="garmin_description">Workouts, heart rate and sleep are pulled from your Garmin watch through Garmin Connect. You create a personal API key in Garmin Connect; the app reads only your own data.</string>
+    <string name="garmin_enter_key">Add API key</string>
+    <string name="garmin_open_key_page">Open the key page in Garmin Connect</string>
+    <string name="garmin_key_label">Personal API key</string>
+    <string name="garmin_key_hint">Create a key on the Garmin Connect page and paste it here. The key is stored encrypted and works until the date you choose when creating it.</string>
+    <string name="garmin_key_save">Check and save</string>
+    <string name="garmin_connected">Garmin connected</string>
+    <string name="garmin_key_rejected">Garmin rejected the key. Check it and try again</string>
+    <string name="garmin_syncing">Syncing…</string>
+    <string name="garmin_never">Not synced yet</string>
+    <string name="garmin_last">Last sync: %1$s · workouts linked: %2$d</string>
+    <string name="garmin_sync_now">Sync now</string>
+    <string name="garmin_sync_done">Synced</string>
+    <string name="garmin_sync_failed">Could not sync</string>
+    <string name="garmin_error">Sync error: %s</string>
+    <string name="garmin_error_key">the key is invalid or expired — create a new one in Garmin Connect</string>
+    <string name="garmin_error_rate_limit">Garmin asks to wait — the app will try again in a few minutes</string>
+    <string name="garmin_error_io">network problem (%s)</string>
+    <string name="garmin_replace_key">Replace key</string>
+    <string name="garmin_max_hr">Max heart rate, bpm</string>
+    <string name="garmin_max_hr_hint">Workout intensity is measured against it. Filled from your heart rate zones in Garmin; you can set your own.</string>
+    <string name="garmin_disconnect">Disconnect Garmin</string>
+    <string name="garmin_auto_hint">Syncs when the app opens, every 6 hours in the background and 15 minutes after a finished workout. Data already pulled stays in the app.</string>
+
+    <!-- Sleep and readiness from the watch -->
+    <string name="health_readiness">Readiness</string>
+    <string name="health_readiness_for">Readiness for %s</string>
+    <string name="health_verdict_good">In good shape</string>
+    <string name="health_verdict_normal">Normal</string>
+    <string name="health_verdict_low">Take it easy</string>
+    <string name="health_all_normal">All readings are normal</string>
+    <string name="health_section">Sleep and recovery</string>
+    <string name="health_sleep">Sleep</string>
+    <string name="health_avg_sleep">Avg. sleep</string>
+    <string name="health_sleep_chart">Sleep by night, hours</string>
+    <string name="health_deep">Deep sleep</string>
+    <string name="health_rem">REM sleep</string>
+    <string name="health_rhr">Resting heart rate</string>
+    <string name="health_rhr_chart">Resting heart rate, bpm</string>
+    <string name="health_stress">Stress</string>
+    <string name="health_body_battery">Body Battery</string>
+    <string name="health_hrv">Overnight HRV</string>
+    <string name="health_ms">%d ms</string>
+    <string name="health_above_usual">%1$d bpm above usual</string>
+    <string name="health_below_usual">%1$d bpm below usual</string>
+    <string name="health_hrv_above">%1$d%% above usual</string>
+    <string name="health_hrv_below">%1$d%% below usual</string>
+    <string name="health_issue_sleep_short">Sleep under 6 hours</string>
+    <string name="health_issue_rhr_high">Resting heart rate above usual</string>
+    <string name="health_issue_stress_high">Elevated stress</string>
+    <string name="health_issue_hrv_low">HRV below usual</string>
+    <string name="health_issue_battery_low">Body Battery did not recharge</string>
+    <string name="health_formula" formatted="false">The score runs from 0 to 100: sleep 40%, resting heart rate against the usual level 25%, stress 15%, HRV 10%, Body Battery 10%. A missing reading is skipped. The usual level is the median of the previous 14 days.</string>
+
+    <!-- Heart rate of a workout -->
+    <string name="hr_chart_title">Heart rate during the workout</string>
+    <string name="hr_bpm_value">%1$d bpm</string>
+    <string name="hr_intensity">Share of maximum</string>
+    <string name="hr_percent_value">%1$d%%</string>
+    <string name="hr_recovery">HR drop in a minute</string>
+    <string name="hr_drop_value">−%1$d</string>
+    <string name="hr_zones">Time in zones, min</string>
+    <string name="hr_zone_short">Zone %1$d</string>
+    <string name="hr_recovery_hint">Average heart rate is %1$d%% of maximum: the session was hard, and the muscles need more recovery time.</string>
+    <string name="hr_recovery_apply">Extend recovery to %1$d h</string>
+    <string name="hr_recovery_applied">Recovery extended to %1$d h</string>
+    <string name="stat_hr_load">Weekly heart-rate load</string>
+    <string name="hr_load_hint">Minutes in each heart-rate zone multiplied by the zone number.</string>
+    <string name="stat_hr_load_warning">Last week the load was %1$d%% higher than the week before. Take it easier.</string>
+
     <!-- Inventory -->
     <string name="nav_inventory">Inventory</string>
     <string name="eq_dumbbell">Dumbbell</string>

@@ -5,9 +5,12 @@ import androidx.room.withTransaction
 import com.sonnik.topower.domain.ExerciseOption
 import com.sonnik.topower.domain.Muscle
 import com.sonnik.topower.domain.MuscleWork
+import com.sonnik.topower.domain.HrSeries
+import com.sonnik.topower.domain.WorkoutWindow
 import com.sonnik.topower.domain.computeMuscleStatus
 import com.sonnik.topower.domain.generateWorkout
 import com.sonnik.topower.domain.restedMuscles
+import com.sonnik.topower.garmin.GarminActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 /**
  * Единая точка доступа к данным. Короткие операции записи запускаются в [scope] приложения,
@@ -34,7 +38,7 @@ class Repository(
     /** Вызывает [onChange] (в фоновом потоке) после любой записи в тренировки, подходы или упражнения. */
     fun observeTrainingChanges(onChange: () -> Unit) = observe(TRAINING_TABLES, onChange)
 
-    /** То же для шаблонов и инвентаря: приложениям экосистемы они не видны, но входят в резервную копию. */
+    /** То же для шаблонов, инвентаря и данных Garmin: приложениям экосистемы они не видны, но входят в резервную копию. */
     fun observeOtherChanges(onChange: () -> Unit) = observe(OTHER_BACKUP_TABLES, onChange)
 
     private fun observe(tables: Array<String>, onChange: () -> Unit) {
@@ -343,6 +347,8 @@ class Repository(
                 templateExercises = dao.allTemplateExercises(),
                 equipment = dao.allEquipment(),
                 measurements = dao.allMeasurements(),
+                hrCurves = dao.allHrCurves(),
+                healthDays = dao.allHealthDays(),
                 exercisePack = settings?.exercisePack,
             )
         )
@@ -355,12 +361,14 @@ class Repository(
         db.withTransaction {
             dao.clearSets()
             dao.clearWorkoutExercises()
+            dao.clearHrCurves()
             dao.clearWorkouts()
             dao.clearTemplateExercises()
             dao.clearTemplates()
             dao.clearExercises()
             dao.clearEquipment()
             dao.clearMeasurements()
+            dao.clearHealthDays()
             dao.insertEquipment(backup.equipment)
             dao.insertExercises(backup.exercises)
             dao.insertWorkouts(backup.workouts)
@@ -369,6 +377,8 @@ class Repository(
             dao.insertTemplates(backup.templates)
             dao.insertTemplateExercises(backup.templateExercises)
             dao.insertMeasurements(backup.measurements)
+            dao.insertHrCurves(backup.hrCurves)
+            dao.insertHealthDays(backup.healthDays)
         }
         // Копия из старой версии: добавляем наборы упражнений и новые мышцы, которых в ней ещё не было.
         settings?.let { s ->
@@ -385,6 +395,40 @@ class Repository(
     }
 
     suspend fun deleteMeasurementsAt(takenAt: Long) = dao.deleteMeasurementsAt(takenAt)
+
+    // ---- Garmin ----
+
+    /** Завершённые тренировки за последние [days] суток без привязки к Garmin — с их окном на шкале времени. */
+    suspend fun workoutsToLink(days: Int, now: Long = now()): List<WorkoutWindow> =
+        dao.unlinkedFinishedWorkouts(now - days * DAY_MS).map { w ->
+            WorkoutWindow(w.id, w.startedAt, dao.lastSetCreatedAt(w.id) ?: w.finishedAt ?: w.startedAt)
+        }
+
+    /** Привязывает тренировку к активности Garmin; данные с часов заполняются, только если были пусты. */
+    suspend fun linkGarminActivity(workoutId: String, activity: GarminActivity, time: Long = now()) =
+        dao.linkGarminActivity(
+            id = workoutId,
+            activityId = activity.id,
+            hrZones = activity.hrZones?.joinToString(","),
+            maxHr = activity.maxHr,
+            avgHr = activity.avgHr,
+            durationSec = activity.elapsedSec.toInt(),
+            calories = activity.calories,
+            now = time,
+        )
+
+    /** Пульс тренировки по секундам. */
+    suspend fun saveHrCurve(workoutId: String, series: HrSeries) = dao.upsertHrCurve(series.toEntity(workoutId))
+
+    /** Привязанные тренировки с пульсом, для которых кривой ещё нет, — за последние [days] суток. */
+    suspend fun workoutsWithoutCurve(days: Int, now: Long = now()): List<GarminCurveRef> =
+        dao.workoutsWithoutCurve(now - days * DAY_MS)
+
+    suspend fun saveHealthDays(days: List<HealthDayEntity>, time: Long = now()) =
+        dao.upsertHealthDays(days.map { it.copy(updatedAt = time) })
+
+    suspend fun healthDays(from: LocalDate, to: LocalDate): List<HealthDayEntity> =
+        dao.healthDaysBetween(from.toString(), to.toString())
 }
 
 /**
@@ -402,7 +446,9 @@ internal fun inferExercisePack(exercises: List<ExerciseEntity>): Int {
     }
 }
 
-private val OTHER_BACKUP_TABLES = arrayOf("templates", "template_exercises", "equipment")
+private const val DAY_MS = 86_400_000L
 
 /** Таблицы, изменения которых видны приложениям экосистемы. */
 private val TRAINING_TABLES = arrayOf("workouts", "workout_exercises", "sets", "exercises", "measurements")
+
+private val OTHER_BACKUP_TABLES = arrayOf("templates", "template_exercises", "equipment", "hr_curves", "health_days")

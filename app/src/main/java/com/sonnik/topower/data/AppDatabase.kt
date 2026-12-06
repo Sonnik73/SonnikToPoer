@@ -18,8 +18,10 @@ import com.sonnik.topower.domain.Muscle
         TemplateExerciseEntity::class,
         EquipmentEntity::class,
         MeasurementEntity::class,
+        HrCurveEntity::class,
+        HealthDayEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -110,4 +112,28 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
     }
 }
 
-val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+/** v9: привязка тренировок к активностям Garmin, секунды в зонах пульса, кривые пульса и дневные показатели. */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `workouts` ADD COLUMN `garminActivityId` INTEGER")
+        db.execSQL("ALTER TABLE `workouts` ADD COLUMN `hrZones` TEXT")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `hr_curves` (`workoutId` TEXT NOT NULL, `startAt` INTEGER NOT NULL, " +
+                "`stepMs` INTEGER NOT NULL, `bpm` TEXT NOT NULL, PRIMARY KEY(`workoutId`), " +
+                "FOREIGN KEY(`workoutId`) REFERENCES `workouts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_hr_curves_workoutId` ON `hr_curves` (`workoutId`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `health_days` (`date` TEXT NOT NULL, `sleepStartAt` INTEGER, " +
+                "`sleepEndAt` INTEGER, `sleepSec` INTEGER, `deepSec` INTEGER, `lightSec` INTEGER, " +
+                "`remSec` INTEGER, `awakeSec` INTEGER, `napSec` INTEGER, `sleepScore` INTEGER, " +
+                "`restingHr` INTEGER, `avgStress` INTEGER, `bodyBatteryMax` INTEGER, `bodyBatteryEnd` INTEGER, " +
+                "`hrv` INTEGER, `hrvStatus` TEXT, `steps` INTEGER, `activeKcal` INTEGER, `updatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`date`))"
+        )
+    }
+}
+
+val MIGRATIONS = arrayOf(
+    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
+)

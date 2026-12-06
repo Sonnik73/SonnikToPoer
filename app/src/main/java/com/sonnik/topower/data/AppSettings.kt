@@ -45,6 +45,10 @@ class AppSettings(context: Context) {
     private val _pureBlack = MutableStateFlow(prefs.getBoolean(KEY_PURE_BLACK, false))
     val pureBlack: StateFlow<Boolean> = _pureBlack.asStateFlow()
 
+    /** Максимум пульса для доли от максимума и зон; null — не задан, берётся из Garmin. */
+    private val _maxHeartRate = MutableStateFlow(prefs.getInt(KEY_MAX_HR, 0).takeIf { it > 0 })
+    val maxHeartRate: StateFlow<Int?> = _maxHeartRate.asStateFlow()
+
     private val _reminders = MutableStateFlow(readReminders())
     val reminders: StateFlow<ReminderSettings> = _reminders.asStateFlow()
 
@@ -135,6 +139,11 @@ class AppSettings(context: Context) {
         _pureBlack.value = value
     }
 
+    fun setMaxHeartRate(value: Int?) {
+        prefs.edit().putInt(KEY_MAX_HR, value ?: 0).apply()
+        _maxHeartRate.value = value
+    }
+
     fun setPlateauEnabled(value: Boolean) {
         prefs.edit().putBoolean(KEY_PLATEAU_ON, value).apply()
         _plateauEnabled.value = value
@@ -161,6 +170,7 @@ class AppSettings(context: Context) {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_THEME_PALETTE = "theme_palette"
         private const val KEY_PURE_BLACK = "theme_pure_black"
+        private const val KEY_MAX_HR = "max_heart_rate"
         private const val KEY_FEMALE_BODY = "female_body"
         private const val KEY_BODY_ASKED = "body_type_asked"
         private const val KEY_PLATEAU_ON = "plateau_enabled"

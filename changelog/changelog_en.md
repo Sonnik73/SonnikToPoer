@@ -1,5 +1,10 @@
 # What's new in SonnikToPower
 
+## 1.52
+- Garmin watches sync over the official Garmin Connect API (GitHub build, your own key from Garmin settings)
+- Workouts get heart rate, duration and calories from the watch; a “Readiness” card on the home screen uses sleep, resting heart rate and stress
+- The workout screen shows the heart-rate chart, zones and recovery after sets; statistics add “Sleep and recovery” and weekly heart-rate load
+
 ## 1.51
 - The “Per week” tile label is shorter now — no two-line wrap, stat rows stay even
 

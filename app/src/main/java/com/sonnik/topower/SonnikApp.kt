@@ -1,6 +1,7 @@
 package com.sonnik.topower
 
 import android.app.Application
+import com.sonnik.topower.Flavor
 import com.sonnik.topower.backup.BackupWorker
 import com.sonnik.topower.backup.DriveBackup
 import com.sonnik.topower.backup.FileBackup
@@ -9,6 +10,8 @@ import com.sonnik.topower.data.AppDatabase
 import com.sonnik.topower.data.AppSettings
 import com.sonnik.topower.data.Repository
 import com.sonnik.topower.ecosystem.EcosystemChanges
+import com.sonnik.topower.garmin.GarminSync
+import com.sonnik.topower.garmin.GarminWorker
 import com.sonnik.topower.reminders.Reminders
 import com.sonnik.topower.reminders.muscleStatuses
 import com.sonnik.topower.timer.RestTimer
@@ -33,6 +36,7 @@ class SonnikApp : Application() {
     val updates: UpdateChecker by lazy { UpdateChecker(this) }
     val driveBackup: DriveBackup by lazy { DriveBackup(this, repository) }
     val fileBackup: FileBackup by lazy { FileBackup(this, repository) }
+    val garmin: GarminSync by lazy { GarminSync(this, repository, appScope, settings) }
 
     override fun onCreate() {
         super.onCreate()
@@ -42,6 +46,7 @@ class SonnikApp : Application() {
         // Автокопии на Диск: расписание восстанавливается, если пользователь их включил.
         if (driveBackup.state.value.connected) BackupWorker.schedule(this)
         if (fileBackup.state.value.enabled) FileBackupWorker.schedule(this)
+        if (Flavor.GARMIN && garmin.state.value.connected) GarminWorker.schedule(this)
         // Приложения экосистемы обновляются сами после любого изменения тренировок.
         // Файл копии на Диске перезаписывается вскоре после изменений.
         repository.observeTrainingChanges {

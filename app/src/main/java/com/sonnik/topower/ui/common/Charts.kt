@@ -105,12 +105,17 @@ private fun SelectionLine(text: String?, showHint: Boolean) {
 /**
  * Линейный график: точки по порядку, ось Y от минимума до максимума. Над точками — значения
  * (сколько помещается без наложения), нажатие или проведение пальцем выбирает точку.
+ * [formatX] и [formatStart] — подписи времени (выбранной точки и по краям); по умолчанию даты.
+ * У плотных графиков ([dots] = false) кружком отмечается только выбранная точка.
  */
 @Composable
 fun LineChart(
     points: List<ChartPoint>,
     formatY: @Composable (Double) -> String,
     modifier: Modifier = Modifier,
+    formatX: (Long) -> String = ::formatDate,
+    formatStart: (Long) -> String = ::formatShortDate,
+    dots: Boolean = true,
 ) {
     if (points.size < 2) {
         Text(
@@ -135,7 +140,7 @@ fun LineChart(
     val maxIndex = points.indices.maxBy { points[it].y }
 
     Column(modifier.fillMaxWidth()) {
-        SelectionLine(selected?.let { labels[it] + " · " + formatDate(points[it].x) }, showHint = !touched)
+        SelectionLine(selected?.let { labels[it] + " · " + formatX(points[it].x) }, showHint = !touched)
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -178,7 +183,9 @@ fun LineChart(
             drawPath(area, Brush.verticalGradient(listOf(lineColor.copy(alpha = 0.22f), lineColor.copy(alpha = 0f)), top, top + h))
             drawPath(path, lineColor, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             offsets.forEachIndexed { i, o ->
-                drawCircle(lineColor, radius = (if (i == selected) 6 else 4).dp.toPx(), center = o)
+                if (dots || i == selected) {
+                    drawCircle(lineColor, radius = (if (i == selected) 6 else 4).dp.toPx(), center = o)
+                }
             }
             // Подписи только у ключевых точек — последней, максимальной и выбранной нажатием:
             // подпись у каждой точки при ровном ходе сливается в «12 кг 12 кг 12 кг».
@@ -196,8 +203,8 @@ fun LineChart(
                 .forEach { (j, rect) -> drawText(keyLayouts[j], topLeft = rect.topLeft) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatShortDate(points.first().x), style = MaterialTheme.typography.labelSmall)
-            Text(formatShortDate(points.last().x), style = MaterialTheme.typography.labelSmall)
+            Text(formatStart(points.first().x), style = MaterialTheme.typography.labelSmall)
+            Text(formatStart(points.last().x), style = MaterialTheme.typography.labelSmall)
         }
     }
 }

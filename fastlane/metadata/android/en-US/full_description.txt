@@ -1,4 +1,4 @@
-A strength training log with no internet, ads, trackers or sign-up. All data stays on your phone.
+A strength training log that needs no internet, ads, trackers or sign-up. All data stays on your phone.
 
 <b>Workouts</b>
 <ul>
@@ -23,6 +23,7 @@ A strength training log with no internet, ads, trackers or sign-up. All data sta
 <ul>
 <li>Records, estimated 1RM, progress charts, volume, plateau hints</li>
 <li>Smartwatch data entered manually: heart rate, duration, calories</li>
+<li>Garmin watches (GitHub version): sync over the official Garmin Connect API with your own key — heart-rate curve with zones, recovery after sets, sleep and a readiness score</li>
 <li>A "Share results" card with your week</li>
 <li>JSON backup, CSV export and a backup file on Google Drive via the Save to… dialog — no Google sign-in</li>
 <li>Themes: light, dark, black background and seven palettes</li>
@@ -30,4 +31,4 @@ A strength training log with no internet, ads, trackers or sign-up. All data sta
 
 Russian and English interface.
 
-The GitHub version can also check for updates and keep dated backups with Google sign-in; the F-Droid version has neither and never uses the network.
+The GitHub version can also check for updates, keep dated backups with Google sign-in and sync with Garmin watches over the official Garmin Connect API with your own key (entered in Settings); the F-Droid version has none of this and never uses the network.

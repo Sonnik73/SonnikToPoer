@@ -1,6 +1,7 @@
 package com.sonnik.topower.ui.workout
 
 import android.Manifest
+import android.content.Context
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -62,15 +63,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonnik.topower.R
+import com.sonnik.topower.Flavor
 import com.sonnik.topower.data.EquipmentEntity
 import com.sonnik.topower.data.Repository
 import com.sonnik.topower.data.SetEntity
 import com.sonnik.topower.data.WorkoutEntity
 import com.sonnik.topower.data.WorkoutExerciseFull
+import com.sonnik.topower.data.toSeries
 import com.sonnik.topower.domain.SetRecord
 import com.sonnik.topower.domain.formatNumber
 import com.sonnik.topower.domain.parseDecimal
 import com.sonnik.topower.domain.setScore
+import com.sonnik.topower.garmin.GarminWorker
 import com.sonnik.topower.timer.RestTimer
 import com.sonnik.topower.ui.LocalAppSettings
 import com.sonnik.topower.ui.LocalRepository
@@ -188,11 +192,13 @@ private fun WorkoutActions(
                 restTimer.stop()
                 repo.launch { saveWatch(workout.id, v); finishWorkout(workout.id) }
                 onBack()
+                requestGarminSync(context)
             },
             onSkip = {
                 restTimer.stop()
                 repo.launch { finishWorkout(workout.id) }
                 onBack()
+                requestGarminSync(context)
             },
             onDismiss = { setFinishing(false) },
         )
@@ -233,9 +239,13 @@ private fun WorkoutContent(
     val allEquipment by remember { repo.dao.observeEquipment(includeArchived = true) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val equipmentById = allEquipment.associateBy { it.id }
+    // Кривая пульса появляется после синхронизации с часами; зоны считаются от максимума пользователя.
+    val hrCurve by remember(workout.id) { repo.dao.observeHrCurve(workout.id) }
+        .collectAsStateWithLifecycle(initialValue = null)
 
     val context = LocalContext.current
     val settings = LocalAppSettings.current
+    val maxHr by settings.maxHeartRate.collectAsStateWithLifecycle()
     val restTimer = LocalRestTimer.current
     val defaultRest by settings.defaultRestSec.collectAsStateWithLifecycle()
     val plateauEnabled by settings.plateauEnabled.collectAsStateWithLifecycle()
@@ -262,6 +272,8 @@ private fun WorkoutContent(
 
     // Упражнения, которые пользователь развернул после выполнения плана; остальные выполненные — свёрнуты.
     var expandedDone by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    // Упражнения на мышцы без срока восстановления — им его продлевает подсказка по пульсу.
+    val unrated = items.filter { it.exercise.muscles.isNotBlank() && it.item.recoveryHours == null }
 
     LazyColumn(
         modifier.fillMaxSize(),
@@ -308,6 +320,23 @@ private fun WorkoutContent(
                         modifier = Modifier.size(20.dp),
                     )
                 }
+            }
+        }
+
+        hrCurve?.let { stored ->
+            item {
+                val series = remember(stored) { stored.toSeries() }
+                WorkoutHrBlock(
+                    workout = workout,
+                    curve = series,
+                    setTimes = items.flatMap { it.sets }.filter { !it.isWarmup }.map { it.createdAt },
+                    maxHr = maxHr ?: workout.maxHeartRate,
+                    unrated = unrated,
+                    onApplyRecovery = { hours ->
+                        repo.launch { unrated.forEach { repo.setRecoveryHours(it.item.id, hours) } }
+                        Toast.makeText(context, context.getString(R.string.hr_recovery_applied, hours), Toast.LENGTH_SHORT).show()
+                    },
+                )
             }
         }
 
@@ -698,6 +727,11 @@ fun TechniqueDialog(name: String, technique: String, onDismiss: () -> Unit) {
 
 private suspend fun Repository.saveWatch(workoutId: String, v: WatchValues) =
     setWorkoutWatch(workoutId, v.maxHeartRate, v.avgHeartRate, v.durationSec, v.calories)
+
+/** После завершения тренировки данные с часов подтянутся сами — когда Garmin Connect их получит. */
+private fun requestGarminSync(context: Context) {
+    if (Flavor.GARMIN) GarminWorker.requestSoon(context)
+}
 
 /** Одинаковые подряд подходы сворачиваются: «2 × 12 кг · 11 повт. ×3; 2 × 12 кг · 9 повт.». */
 private fun compactSets(sets: List<String>): String {

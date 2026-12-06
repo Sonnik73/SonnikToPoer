@@ -321,6 +321,12 @@ fun formatDayDateTime(millis: Long): String = format(millis, "EEE, " + datePatte
 /** «01.10» — подписи на графиках. */
 fun formatShortDate(millis: Long): String = format(millis, "dd.MM")
 
+/** «19:57» — только время, для графиков внутри одних суток. */
+fun formatClock(millis: Long): String = format(millis, "HH:mm")
+
+/** «19:57:15» — время с секундами. */
+fun formatClockSeconds(millis: Long): String = format(millis, "HH:mm:ss")
+
 @Composable
 fun kg(value: Double): String = stringResource(R.string.fmt_kg, formatNumber(value))
 

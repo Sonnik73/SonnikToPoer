@@ -169,6 +169,78 @@
     <string name="version">Версия %s</string>
     <string name="language_hint">Язык приложения соответствует языку системы (русский или английский).</string>
 
+    <!-- Garmin -->
+    <string name="garmin_title">Garmin</string>
+    <string name="garmin_description">Тренировки, пульс и сон подтягиваются с часов Garmin через Garmin Connect. Ключ личного API вы создаёте в Garmin Connect; приложение читает только ваши данные.</string>
+    <string name="garmin_enter_key">Добавить ключ API</string>
+    <string name="garmin_open_key_page">Открыть страницу ключей в Garmin Connect</string>
+    <string name="garmin_key_label">Личный ключ API</string>
+    <string name="garmin_key_hint">Создайте ключ на странице Garmin Connect и вставьте его сюда. Ключ хранится в зашифрованном виде и действует до срока, который вы выберете при создании.</string>
+    <string name="garmin_key_save">Проверить и сохранить</string>
+    <string name="garmin_connected">Garmin подключён</string>
+    <string name="garmin_key_rejected">Garmin не принял ключ. Проверьте его и попробуйте ещё раз</string>
+    <string name="garmin_syncing">Синхронизация…</string>
+    <string name="garmin_never">Ещё не синхронизировалось</string>
+    <string name="garmin_last">Последняя синхронизация: %1$s · тренировок привязано: %2$d</string>
+    <string name="garmin_sync_now">Синхронизировать сейчас</string>
+    <string name="garmin_sync_done">Синхронизировано</string>
+    <string name="garmin_sync_failed">Синхронизировать не удалось</string>
+    <string name="garmin_error">Ошибка синхронизации: %s</string>
+    <string name="garmin_error_key">ключ недействителен или истёк — создайте новый в Garmin Connect</string>
+    <string name="garmin_error_rate_limit">Garmin просит подождать — приложение попробует ещё через несколько минут</string>
+    <string name="garmin_error_io">проблема с сетью (%s)</string>
+    <string name="garmin_replace_key">Заменить ключ</string>
+    <string name="garmin_max_hr">Максимальный пульс, уд/мин</string>
+    <string name="garmin_max_hr_hint">По нему считается интенсивность тренировок. Заполняется из ваших зон пульса в Garmin; можно задать свой.</string>
+    <string name="garmin_disconnect">Отключить Garmin</string>
+    <string name="garmin_auto_hint">Синхронизация при открытии приложения, раз в 6 часов в фоне и через 15 минут после завершения тренировки. Уже полученные данные остаются в приложении.</string>
+
+    <!-- Сон и готовность по данным часов -->
+    <string name="health_readiness">Готовность</string>
+    <string name="health_readiness_for">Готовность за %s</string>
+    <string name="health_verdict_good">В форме</string>
+    <string name="health_verdict_normal">Норма</string>
+    <string name="health_verdict_low">Лучше полегче</string>
+    <string name="health_all_normal">Все показатели в норме</string>
+    <string name="health_section">Сон и восстановление</string>
+    <string name="health_sleep">Сон</string>
+    <string name="health_avg_sleep">Сон в среднем</string>
+    <string name="health_sleep_chart">Сон по ночам, часы</string>
+    <string name="health_deep">Глубокий сон</string>
+    <string name="health_rem">Быстрый сон (REM)</string>
+    <string name="health_rhr">Пульс покоя</string>
+    <string name="health_rhr_chart">Пульс покоя, уд/мин</string>
+    <string name="health_stress">Стресс</string>
+    <string name="health_body_battery">Body Battery</string>
+    <string name="health_hrv">HRV за ночь</string>
+    <string name="health_ms">%d мс</string>
+    <string name="health_above_usual">на %1$d выше обычного</string>
+    <string name="health_below_usual">на %1$d ниже обычного</string>
+    <string name="health_hrv_above">на %1$d%% выше обычного</string>
+    <string name="health_hrv_below">на %1$d%% ниже обычного</string>
+    <string name="health_issue_sleep_short">Сон короче 6 часов</string>
+    <string name="health_issue_rhr_high">Пульс покоя выше обычного</string>
+    <string name="health_issue_stress_high">Повышенный стресс</string>
+    <string name="health_issue_hrv_low">HRV ниже обычного</string>
+    <string name="health_issue_battery_low">Body Battery не зарядился</string>
+    <string name="health_formula" formatted="false">Оценка от 0 до 100: сон — 40%, пульс покоя против обычного уровня — 25%, стресс — 15%, HRV — 10%, Body Battery — 10%. Если показателя нет, он не учитывается. Обычный уровень — середина значений за предыдущие 14 дней.</string>
+
+    <!-- Пульс на тренировке -->
+    <string name="hr_chart_title">Пульс на тренировке</string>
+    <string name="hr_bpm_value">%1$d уд/мин</string>
+    <string name="hr_intensity">Доля от максимума</string>
+    <string name="hr_percent_value">%1$d%%</string>
+    <string name="hr_recovery">Снижение за минуту</string>
+    <string name="hr_drop_value">−%1$d</string>
+    <string name="hr_zones">Время в зонах, мин</string>
+    <string name="hr_zone_short">Зона %1$d</string>
+    <string name="hr_recovery_hint">Средний пульс — %1$d%% от максимума: тренировка была тяжёлой, мышцам нужно больше времени на восстановление.</string>
+    <string name="hr_recovery_apply">Продлить восстановление до %1$d ч</string>
+    <string name="hr_recovery_applied">Восстановление продлено до %1$d ч</string>
+    <string name="stat_hr_load">Нагрузка по пульсу за неделю</string>
+    <string name="hr_load_hint">Минуты в каждой зоне пульса, умноженные на номер зоны.</string>
+    <string name="stat_hr_load_warning">На прошлой неделе нагрузка на %1$d%% выше, чем неделей раньше. Лучше устроить полегче.</string>
+
     <string name="nav_inventory">Инвентарь</string>
     <string name="eq_dumbbell">Гантель</string>
     <string name="eq_kettlebell">Гиря</string>

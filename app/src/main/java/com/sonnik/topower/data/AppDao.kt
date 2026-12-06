@@ -264,6 +264,57 @@ interface AppDao {
     @Query("DELETE FROM measurements WHERE takenAt = :takenAt")
     suspend fun deleteMeasurementsAt(takenAt: Long)
 
+    // ---- Garmin ----
+
+    /** Завершённые тренировки без привязки к Garmin, от старых к новым. */
+    @Query("SELECT * FROM workouts WHERE finishedAt IS NOT NULL AND garminActivityId IS NULL AND startedAt >= :from ORDER BY startedAt")
+    suspend fun unlinkedFinishedWorkouts(from: Long): List<WorkoutEntity>
+
+    /** Данные с часов заполняются, только если были пусты: введённое вручную не затирается. */
+    @Query(
+        """UPDATE workouts SET garminActivityId = :activityId, hrZones = :hrZones,
+              maxHeartRate = COALESCE(maxHeartRate, :maxHr), avgHeartRate = COALESCE(avgHeartRate, :avgHr),
+              watchDurationSec = COALESCE(watchDurationSec, :durationSec), calories = COALESCE(calories, :calories),
+              updatedAt = :now WHERE id = :id"""
+    )
+    suspend fun linkGarminActivity(
+        id: String,
+        activityId: Long,
+        hrZones: String?,
+        maxHr: Int?,
+        avgHr: Int?,
+        durationSec: Int?,
+        calories: Int?,
+        now: Long,
+    )
+
+    // ---- Пульс по секундам и дневные показатели (Garmin) ----
+
+    @Query("SELECT * FROM hr_curves WHERE workoutId = :workoutId")
+    fun observeHrCurve(workoutId: String): Flow<HrCurveEntity?>
+
+    /** Привязанные тренировки с пульсом, для которых кривой ещё нет, — от новых к старым. */
+    @Query(
+        """SELECT w.id AS workoutId, w.garminActivityId AS activityId FROM workouts w
+           LEFT JOIN hr_curves c ON c.workoutId = w.id
+           WHERE w.garminActivityId IS NOT NULL AND w.avgHeartRate IS NOT NULL AND c.workoutId IS NULL
+             AND w.startedAt >= :from
+           ORDER BY w.startedAt DESC"""
+    )
+    suspend fun workoutsWithoutCurve(from: Long): List<GarminCurveRef>
+
+    @Upsert
+    suspend fun upsertHrCurve(curve: HrCurveEntity)
+
+    @Query("SELECT * FROM health_days ORDER BY date")
+    fun observeHealthDays(): Flow<List<HealthDayEntity>>
+
+    @Query("SELECT * FROM health_days WHERE date >= :from AND date <= :to")
+    suspend fun healthDaysBetween(from: String, to: String): List<HealthDayEntity>
+
+    @Upsert
+    suspend fun upsertHealthDays(items: List<HealthDayEntity>)
+
     // ---- Резервная копия ----
 
     @Query("SELECT * FROM exercises") suspend fun allExercises(): List<ExerciseEntity>
@@ -274,6 +325,8 @@ interface AppDao {
     @Query("SELECT * FROM template_exercises") suspend fun allTemplateExercises(): List<TemplateExerciseEntity>
     @Query("SELECT * FROM equipment") suspend fun allEquipment(): List<EquipmentEntity>
     @Query("SELECT * FROM measurements") suspend fun allMeasurements(): List<MeasurementEntity>
+    @Query("SELECT * FROM hr_curves") suspend fun allHrCurves(): List<HrCurveEntity>
+    @Query("SELECT * FROM health_days") suspend fun allHealthDays(): List<HealthDayEntity>
 
     @Insert suspend fun insertExercises(items: List<ExerciseEntity>)
     @Insert suspend fun insertWorkouts(items: List<WorkoutEntity>)
@@ -282,6 +335,8 @@ interface AppDao {
     @Insert suspend fun insertTemplates(items: List<TemplateEntity>)
     @Insert suspend fun insertTemplateExercises(items: List<TemplateExerciseEntity>)
     @Insert suspend fun insertEquipment(items: List<EquipmentEntity>)
+    @Insert suspend fun insertHrCurves(items: List<HrCurveEntity>)
+    @Insert suspend fun insertHealthDays(items: List<HealthDayEntity>)
 
     @Query("DELETE FROM sets") suspend fun clearSets()
     @Query("DELETE FROM workout_exercises") suspend fun clearWorkoutExercises()
@@ -291,6 +346,8 @@ interface AppDao {
     @Query("DELETE FROM exercises") suspend fun clearExercises()
     @Query("DELETE FROM equipment") suspend fun clearEquipment()
     @Query("DELETE FROM measurements") suspend fun clearMeasurements()
+    @Query("DELETE FROM hr_curves") suspend fun clearHrCurves()
+    @Query("DELETE FROM health_days") suspend fun clearHealthDays()
 }
 
 /** Подходы вместе с тренировкой и упражнением; условия и порядок добавляет каждый запрос. */
