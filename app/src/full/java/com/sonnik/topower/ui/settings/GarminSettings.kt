@@ -115,11 +115,21 @@ fun GarminSettings() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // Дневной предел и пауза — для автомата: кнопка синхронизирует и поверх них.
+        val limited = state.errorKind == GarminError.RATE_LIMIT || state.errorKind == GarminError.BUDGET
         Button(
-            onClick = { scope.launch { toast(context, if (sync.syncNow()) doneText else failedText) } },
+            onClick = {
+                scope.launch {
+                    val ok = sync.syncNow(manual = true)
+                    val after = sync.state.value
+                    val limitedNow = after.errorKind == GarminError.RATE_LIMIT || after.errorKind == GarminError.BUDGET
+                    // Из-за предела или отказа не вышло — так и говорим, а не общее «не удалось».
+                    toast(context, if (ok) doneText else if (limitedNow) after.lastError ?: failedText else failedText)
+                }
+            },
             enabled = !state.running,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(stringResource(R.string.garmin_sync_now)) }
+        ) { Text(stringResource(if (limited) R.string.garmin_sync_anyway else R.string.garmin_sync_now)) }
         if (state.errorKind == GarminError.KEY) {
             OutlinedButton(onClick = { enteringKey = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.garmin_replace_key))

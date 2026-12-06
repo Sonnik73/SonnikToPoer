@@ -64,7 +64,7 @@ data class GarminState(
     val warnings: List<String> = emptyList(),
     /** Чем Garmin ответил на «слишком много запросов» — для диагностики. */
     val errorDetail: String? = null,
-    /** Запросов к Garmin с начала дня и предел, который приложение само себе установило на день. */
+    /** Запросов к Garmin с начала дня и предел, который приложение само установило на день для автомата. */
     val requestsToday: Int = 0,
     val requestLimit: Int = REQUESTS_PER_DAY,
 )
@@ -78,9 +78,10 @@ data class GarminState(
  * Ключ вводит пользователь, поэтому всё молчит, пока он не введён.
  *
  * Garmin не публикует лимиты, а за превышение блокирует. Поэтому запросы расходуются бережно:
- * у синхронизации есть дневной предел ([REQUESTS_PER_DAY]), она делится на лёгкую и полную
- * ([FULL_EVERY_MS]), а на ответ «слишком много запросов» приложение перестаёт ходить в сеть
- * надолго ([RATE_LIMIT_FIRST_MS]) и предел уменьшает.
+ * у автоматической синхронизации есть дневной предел ([REQUESTS_PER_DAY]), она делится на лёгкую
+ * и полную ([FULL_EVERY_MS]), а на ответ «слишком много запросов» приложение перестаёт ходить
+ * в сеть надолго ([RATE_LIMIT_FIRST_MS]) и предел уменьшает. Синхронизация по кнопке в настройках
+ * идёт и поверх предела, и во время паузы — это выбор пользователя ([syncNow] с manual = true).
  */
 class GarminSync(
     private val context: Context,
@@ -160,16 +161,24 @@ class GarminSync(
      * (иначе лёгкая: шаги, активности, Body Battery и пульс за сегодня); true и false задают
      * вид явно. false — не получилось; причина в [state]. Если Garmin просил не спешить или
      * дневной предел запросов исчерпан, в сеть не ходим вовсе.
+     *
+     * [manual] — по кнопке в настройках: такая синхронизация идёт в сеть и поверх дневного
+     * предела, и во время паузы. Единственное, чего она ждёт, — минуту после отказа Garmin
+     * ([MANUAL_RETRY_MS]) и срок, который Garmin назвал сам.
      */
-    suspend fun syncNow(now: Long = System.currentTimeMillis(), full: Boolean? = null): Boolean = lock.withLock {
+    suspend fun syncNow(now: Long = System.currentTimeMillis(), full: Boolean? = null, manual: Boolean = false): Boolean = lock.withLock {
         if (!_state.value.connected) return@withLock false
         val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
         // Сначала пауза: у кого она перешла из прошлой версии, тот и предел запросов получает уменьшенный.
         val pausedUntil = ratePauseUntil(now)
         val cap = requestLimit(today, now)
-        if (now < pausedUntil) {
+        val allowedAt = if (manual) manualAllowedAt(now, pausedUntil) else pausedUntil
+        if (now < allowedAt) {
             _state.value = _state.value.copy(
-                lastError = context.getString(R.string.garmin_error_rate_limit, formatTime(pausedUntil)),
+                lastError = context.getString(
+                    if (manual) R.string.garmin_manual_wait else R.string.garmin_error_rate_limit,
+                    formatTime(allowedAt),
+                ),
                 errorKind = GarminError.RATE_LIMIT,
                 errorDetail = prefs.getString(KEY_ERROR_DETAIL, null),
                 requestLimit = cap,
@@ -184,8 +193,9 @@ class GarminSync(
         try {
             val api = apiFactory(secrets).also { client = it }
             // Чего ещё можно попросить сегодня: шаги синхронизации расходуют запросы по важности
-            // и сверяются не с планом, а с реально ушедшими.
-            fun left() = cap - spent - api.requestCount
+            // и сверяются не с планом, а с реально ушедшими. Ручная не считается с дневным пределом:
+            // на лёгкую часть запросы находятся всегда, на остальное — запас сверх предела ([MANUAL_ALLOWANCE]).
+            fun left() = if (manual) maxOf(cap + MANUAL_ALLOWANCE - spent - api.requestCount, LIGHT_SYNC_REQUESTS) else cap - spent - api.requestCount
             val sinceFull = now - prefs.getLong(KEY_LAST_FULL, 0L)
             val fullSync = (full ?: (sinceFull >= FULL_EVERY_MS)) && left() >= FULL_SYNC_REQUESTS
             if (left() < LIGHT_SYNC_REQUESTS) throw BudgetSpent()
@@ -208,7 +218,7 @@ class GarminSync(
                 .putInt(KEY_COUNT_ACTIVITIES, report.activities).putInt(KEY_COUNT_CURVES, report.curves)
                 .putInt(KEY_COUNT_REQUESTS, api.requestCount)
                 .putString(KEY_WARNINGS, report.warnings.joinToString("\n"))
-                .putLong(KEY_RATE_UNTIL, 0L).putInt(KEY_RATE_STRIKES, 0).remove(KEY_ERROR_DETAIL)
+                .putLong(KEY_RATE_UNTIL, 0L).putLong(KEY_RATE_ADVISORY, 0L).putInt(KEY_RATE_STRIKES, 0).remove(KEY_ERROR_DETAIL)
                 .remove(KEY_ERROR).remove(KEY_ERROR_KIND).apply()
             _state.value = _state.value.copy(
                 lastSyncAt = now,
@@ -236,11 +246,11 @@ class GarminSync(
             // срок, названный Garmin, обязателен. И предел на день уменьшаем: раз Garmin отказал,
             // своих запросов для него было много.
             val strikes = prefs.getInt(KEY_RATE_STRIKES, 0)
-            val pause = maxOf(
-                RATE_LIMIT_FIRST_MS shl strikes.coerceAtMost(5),
-                (e.retryInSeconds?.times(1000) ?: 0L) + RATE_MARGIN_MS,
-            ).coerceAtMost(RATE_LIMIT_MAX_MS)
+            val advised = (e.retryInSeconds?.times(1000) ?: 0L) + RATE_MARGIN_MS
+            val pause = maxOf(RATE_LIMIT_FIRST_MS shl strikes.coerceAtMost(5), advised).coerceAtMost(RATE_LIMIT_MAX_MS)
             prefs.edit().putLong(KEY_RATE_UNTIL, now + pause).putLong(KEY_RATE_LAST, now).putInt(KEY_RATE_STRIKES, strikes + 1)
+                // Названный Garmin срок запоминается отдельно: его ждёт и ручная синхронизация.
+                .putLong(KEY_RATE_ADVISORY, if (e.retryInSeconds != null) now + advised else 0L)
                 .putInt(KEY_REQ_CAP, maxOf(REQUESTS_MIN_DAY, cap / 2)).apply()
             fail(
                 GarminError.RATE_LIMIT,
@@ -264,7 +274,7 @@ class GarminSync(
         }
     }
 
-    /** До какого момента Garmin просил не беспокоить (ms); 0 — можно ходить в сеть. */
+    /** До какого момента автоматическая синхронизация не ходит в сеть (ms); 0 — можно. */
     private fun ratePauseUntil(now: Long): Long {
         // В 1.53 после отказа ждали четверть часа: кто с отказом уже столкнулся, после обновления
         // ждёт ещё час, а предел запросов у него вдвое меньше.
@@ -273,6 +283,18 @@ class GarminSync(
                 .putInt(KEY_RATE_STRIKES, 1).putInt(KEY_REQ_CAP, REQUESTS_PER_DAY / 2).apply()
         }
         return prefs.getLong(KEY_RATE_UNTIL, 0L)
+    }
+
+    /**
+     * Когда ручная синхронизация может снова пойти в сеть. Пауза ([ratePauseUntil]) — для автомата:
+     * по кнопке идём и в ней, но не сразу после отказа — минута, и вдвое дольше после каждого
+     * следующего, — и не раньше срока, который Garmin назвал сам. 0 — идти можно.
+     */
+    private fun manualAllowedAt(now: Long, pausedUntil: Long): Long {
+        if (now >= pausedUntil) return 0L
+        val strikes = prefs.getInt(KEY_RATE_STRIKES, 1).coerceIn(1, 5)
+        val spacing = prefs.getLong(KEY_RATE_LAST, 0L) + (MANUAL_RETRY_MS shl (strikes - 1))
+        return maxOf(prefs.getLong(KEY_RATE_ADVISORY, 0L), spacing)
     }
 
     /** Запросов к Garmin с начала [today]; в новый день счётчик начинается заново. */
@@ -547,6 +569,7 @@ class GarminSync(
         const val KEY_RATE_UNTIL = "rate_until"
         const val KEY_RATE_LAST = "rate_last_at"
         const val KEY_RATE_STRIKES = "rate_strikes"
+        const val KEY_RATE_ADVISORY = "rate_advisory_until"
         const val KEY_REQ_DAY = "requests_day"
         const val KEY_DAY_REQUESTS = "requests_count"
         const val KEY_REQ_CAP = "requests_cap"
@@ -619,6 +642,19 @@ const val RATE_LIMIT_FIRST_MS = 60 * 60 * 1000L
 const val RATE_LIMIT_MAX_MS = 24 * 60 * 60 * 1000L
 private const val RATE_MARGIN_MS = 60_000L
 private const val DAY_MS = 86_400_000L
+
+/**
+ * Запас запросов сверх дневного предела — для синхронизации по кнопке. Пока он не израсходован,
+ * ручная синхронизация полная; лёгкая часть (шаги, активности, Body Battery и пульс за сегодня)
+ * идёт по кнопке всегда.
+ */
+const val MANUAL_ALLOWANCE = 60
+
+/**
+ * Ручная синхронизация не ждёт паузу целиком, но и не стучит в Garmin сразу после отказа:
+ * минута после первого, вдвое дольше после каждого следующего.
+ */
+const val MANUAL_RETRY_MS = 60_000L
 
 /** Пора ли синхронизировать при входе: прошёл час с прошлой синхронизации и пауза с прошлой попытки. */
 fun syncIsDue(lastSyncAt: Long, lastAttemptAt: Long, now: Long): Boolean =

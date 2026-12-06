@@ -1,5 +1,10 @@
 # What's new in SonnikToPower
 
+## 1.56
+- The sync button in Garmin settings now works past the daily request limit and during the pause after Garmin’s refusal — fresh data no longer waits until tomorrow
+- Right after a refusal it retries no more than once a minute, each next refusal doubles the wait; a deadline named by Garmin itself is kept
+- When the limit is used up or Garmin asks to wait, the button reads “Sync anyway”, and the message explains why it did not work
+
 ## 1.55
 - New “Watch data” home screen widget: readiness, sleep, resting heart rate, steps, stress, Body Battery and HRV at a glance
 - Same look and background transparency as the muscle widget; resizable, and tapping it opens the daily metrics

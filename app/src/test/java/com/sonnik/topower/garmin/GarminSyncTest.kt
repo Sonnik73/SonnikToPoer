@@ -745,9 +745,9 @@ class GarminSyncTest {
     }
 
     /**
-     * «Слишком много запросов»: в сеть не ходим ни по кнопке, ни в фоне час; каждый следующий отказ
+     * «Слишком много запросов»: автоматическая синхронизация час не ходит в сеть; каждый следующий отказ
      * удваивает паузу; ответ Garmin виден в настройках; успех всё сбрасывает, а предел запросов
-     * возвращается к норме лишь после суток без отказов.
+     * возвращается к норме лишь после суток без отказов. По кнопке — отдельный тест.
      */
     @Test fun rateLimitPausesDoublesAndBlocksAllRequests() = runBlocking {
         assertTrue(sync.connect("my-key", now))
@@ -762,7 +762,7 @@ class GarminSyncTest {
         assertTrue(refused.errorDetail!!.contains("\"limit\":100"))
         assertEquals(REQUESTS_PER_DAY / 2, refused.requestLimit)
 
-        // Пауза — час: через полчаса в сеть не ходим, даже по кнопке.
+        // Пауза — час: через полчаса автоматическая синхронизация в сеть не ходит.
         val sent = api.total
         assertFalse(sync.syncNow(now + 90 * min))
         assertEquals(sent, api.total)
@@ -825,6 +825,89 @@ class GarminSyncTest {
         // На следующий день счётчик обнуляется, и синхронизация снова идёт.
         assertTrue(sync.state.value.lastError, sync.syncNow(now + 26 * 60 * min))
         assertTrue(api.total > 9)
+    }
+
+    /**
+     * По кнопке синхронизация идёт в сеть и поверх дневного предела. Лёгкая часть (шаги, активности,
+     * Body Battery и пульс за сегодня) — всегда; полная — пока не израсходован запас сверх предела.
+     * Счётчик при этом честно показывает, что за день ушло больше предела.
+     */
+    @Test fun manualSyncGoesOverDailyBudget() = runBlocking {
+        prefs.edit().putInt("requests_cap", 40).commit()
+        assertTrue(sync.connect("my-key", now))
+        // Столько запросов «уже потрачено» сегодня.
+        fun spentToday(n: Int) = prefs.edit().putString("requests_day", today.toString()).putInt("requests_count", n).commit()
+
+        // Предел исчерпан: автоматическая синхронизация в сеть не ходит.
+        spentToday(40)
+        assertFalse(sync.syncNow(now + 61 * min))
+        assertEquals(GarminError.BUDGET, sync.state.value.errorKind)
+
+        // По кнопке через шесть часов — полная: у неё запас сверх предела.
+        api.calls.clear()
+        assertTrue(sync.syncNow(now + 6 * 60 * min, manual = true))
+        assertTrue(api.sleepRequests > 0)
+        assertNull(sync.state.value.errorKind)
+
+        // Запаса хватает только на лёгкую — по кнопке идёт лёгкая.
+        spentToday(40 + MANUAL_ALLOWANCE - 10)
+        api.calls.clear()
+        assertTrue(sync.state.value.lastError, sync.syncNow(now + 7 * 60 * min, manual = true))
+        assertEquals(0, api.sleepRequests)
+        assertEquals(4, sync.state.value.counts.requests)
+
+        // Запас кончился совсем: автомат не ходит, а лёгкая по кнопке идёт.
+        spentToday(40 + MANUAL_ALLOWANCE)
+        val before = api.total
+        assertFalse(sync.syncNow(now + 8 * 60 * min))
+        assertEquals(before, api.total)
+        assertTrue(sync.syncNow(now + 8 * 60 * min, manual = true))
+        assertEquals(4, sync.state.value.counts.requests)
+        assertEquals(40 + MANUAL_ALLOWANCE + 4, sync.state.value.requestsToday)
+        assertEquals(40, sync.state.value.requestLimit)
+    }
+
+    /**
+     * Пауза после «слишком много запросов» — для автомата: по кнопке синхронизация идёт в сеть и в ней,
+     * но не раньше минуты после отказа (каждый следующий отказ удваивает ожидание) и не раньше срока,
+     * названного самим Garmin. Отказ на ручную попытку паузу продлевает, успех всё сбрасывает.
+     */
+    @Test fun manualSyncOverridesPauseButNotSoSoonAfterRefusal() = runBlocking {
+        assertTrue(sync.connect("my-key", now))
+        api.failure = GarminRateLimitException(detail = """{"count":244,"limit":100,"retryInSeconds":-1}""")
+
+        // Полдень + 61 минута = 13:01: отказ, пауза автомата до 14:01.
+        assertFalse(sync.syncNow(now + 61 * min))
+        val sent = api.total
+
+        // Через полминуты по кнопке ещё не ходим.
+        assertFalse(sync.syncNow(now + 61 * min + 30 * 1000, manual = true))
+        assertEquals(sent, api.total)
+        assertEquals(GarminError.RATE_LIMIT, sync.state.value.errorKind)
+        assertTrue(sync.state.value.lastError!!.contains("13:02"))
+
+        // Через минуту можно; Garmin снова отказывает: пауза два часа, а кнопка ждёт уже две минуты.
+        assertFalse(sync.syncNow(now + 63 * min, manual = true))
+        assertEquals(sent + 1, api.total)
+        assertEquals(2, prefs.getInt("rate_strikes", 0))
+        assertFalse(sync.syncNow(now + 64 * min, manual = true))
+        assertEquals(sent + 1, api.total)
+        assertTrue(sync.state.value.lastError!!.contains("13:05"))
+
+        // Срок, названный Garmin, обязателен и для кнопки: два часа с 13:06 и запас на минуту.
+        api.failure = GarminRateLimitException(retryInSeconds = 7200)
+        assertFalse(sync.syncNow(now + 66 * min, manual = true))
+        assertFalse(sync.syncNow(now + 68 * min, manual = true))
+        assertEquals(sent + 2, api.total)
+        assertTrue(sync.state.value.lastError!!.contains("15:07"))
+
+        // Garmin отпустил: кнопка проходит ещё во время паузы автомата и всё сбрасывает.
+        api.failure = null
+        assertTrue(sync.syncNow(now + 4 * 60 * min, manual = true))
+        assertNull(sync.state.value.errorKind)
+        assertEquals(0, prefs.getInt("rate_strikes", -1))
+        assertEquals(0L, prefs.getLong("rate_until", -1))
+        assertEquals(0L, prefs.getLong("rate_advisory_until", -1))
     }
 
     /** С обновлением приходит и старая пауза: кто уже получил отказ в 1.53, не начинает стучать в Garmin заново. */
