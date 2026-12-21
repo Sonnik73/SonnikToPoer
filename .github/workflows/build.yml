@@ -102,21 +102,16 @@ jobs:
           retention-days: 7
 
       # Сверяем подписи обоих APK с сертификатом, которому доверяют установленные версии.
+      - name: Ensure stable Android signing tools
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          if [ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]; then
+            sdkmanager "build-tools;35.0.0"
+          fi
+
       - name: Verify release APKs
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        shell: bash
-        run: |
-          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          expected=$(awk '/^AllowedAPKSigningKeys:/ {print $2}' docs/publishing/com.sonnik.topower.yml)
-          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
-          code=$(grep '^appVersionCode=' gradle.properties | cut -d= -f2)
-          [[ "$code" =~ ^[0-9]+$ ]]
-          for apk in "dist/SonnikToPower-$APP_VERSION.apk" "dist/SonnikToPower-fdroid-$APP_VERSION.apk"; do
-            certs=$("$signer" verify --print-certs "$apk")
-            grep -Fx "Signer #1 certificate SHA-256 digest: $expected" <<< "$certs"
-            info=$("$(dirname "$signer")/aapt2" dump badging "$apk")
-            grep -F "package: name='com.sonnik.topower' versionCode='$code' versionName='$APP_VERSION'" <<< "$info"
-          done
+        run: python3 .github/scripts/verify_release.py
 
       - name: Publish release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
