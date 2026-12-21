@@ -73,6 +73,28 @@ CI запускает тесты обоих вариантов. У `fdroid` пр
 по разрешению уровня `signature`. CI дополнительно сравнивает содержимое APK из разных каталогов
 сборки. В `fdroid` отключены профиль ART и сведения о Git.
 
+### Локальная сверка перед выпуском
+
+Сравнивайте APK из чистых каталогов. При разработке 1.59 инкрементальная компиляция Compose
+в старой рабочей папке дала отличающийся `classes.dex`. Две полные сборки в чистых каталогах
+с теми же исходниками приложения совпали побайтно. Для повторной проверки используйте JDK 17
+и задайте `ANDROID_HOME`. Из корня репозитория запустите в Bash
+
+```bash
+set -eo pipefail
+check_dir=$(mktemp -d)
+for build in first second; do
+  mkdir "$check_dir/$build"
+  git archive HEAD | tar -xf - -C "$check_dir/$build"
+  (cd "$check_dir/$build" && env -u SIGNING_STORE_FILE ./gradlew --no-build-cache assembleFdroidRelease)
+done
+apk=app/build/outputs/apk/fdroid/release/app-fdroid-release-unsigned.apk
+cmp "$check_dir/first/$apk" "$check_dir/second/$apk" && echo "APK совпадают"
+```
+
+Команда берёт только файлы коммита HEAD. Для сравнения с уже подписанным APK релиза используйте
+`apksigcopier compare --unsigned`, первым аргументом передайте подписанный файл, вторым — локальный.
+
 ### Подача заявки
 
 1. Убедитесь, что исходники и подписанный APK доступны публично.
