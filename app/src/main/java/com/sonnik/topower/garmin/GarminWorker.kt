@@ -10,12 +10,14 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.sonnik.topower.Flavor
 import com.sonnik.topower.SonnikApp
 import java.util.concurrent.TimeUnit
 
 /** Синхронизация с Garmin в фоне при наличии сети. */
 class GarminWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        if (!Flavor.GARMIN) return Result.success()
         val sync = (applicationContext as SonnikApp).garmin
         if (!sync.state.value.connected) return Result.success()
         val ok = sync.syncNow()

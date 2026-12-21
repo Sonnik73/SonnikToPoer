@@ -8,12 +8,14 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.sonnik.topower.Flavor
 import com.sonnik.topower.SonnikApp
 import java.util.concurrent.TimeUnit
 
 /** Автокопия на Google Диск в фоне при наличии сети, если данные менялись. */
 class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        if (!Flavor.DRIVE_SIGN_IN) return Result.success()
         val ok = (applicationContext as SonnikApp).driveBackup.backupIfChanged()
         // Сбой сети — повторим попозже; ошибку входа повтор не исправит, она видна в настройках.
         return if (ok || runAttemptCount >= 3) Result.success() else Result.retry()

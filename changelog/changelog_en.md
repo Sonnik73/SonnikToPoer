@@ -1,5 +1,11 @@
 # What's new in SonnikToPower
 
+## 1.57
+- Review the backup date, workout count and measurements before restoring. Undo the last restore on this phone
+- Unreadable or unsupported backups are no longer connected for automatic writes
+- Weekly counts and overall statistics include completed workouts with logged sets or watch data
+- Sync respects the wait requested by Garmin even when it exceeds 24 hours
+
 ## 1.56
 - The sync button in Garmin settings now works past the daily request limit and during the pause after Garmin’s refusal — fresh data no longer waits until tomorrow
 - Right after a refusal it retries no more than once a minute, each next refusal doubles the wait; a deadline named by Garmin itself is kept

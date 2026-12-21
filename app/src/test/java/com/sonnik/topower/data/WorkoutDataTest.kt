@@ -131,6 +131,30 @@ class WorkoutDataTest {
         return id
     }
 
+    @Test fun onlyCompletedSessionsWithSetsOrWatchDataCount() = runBlocking {
+        val dao = db.dao()
+        val empty = repo.startWorkout(null)
+        assertTrue(dao.observeWorkoutDates().first().isEmpty())
+        repo.finishWorkout(empty)
+        val id = workoutWithSets(warmups = 0, working = 2)
+        assertTrue(dao.observeWorkoutDates().first().isEmpty())
+        assertTrue(dao.observeCompletedSets().first().isEmpty())
+        assertNull(dao.lastWorkoutStart())
+        assertEquals(id, dao.observeActiveWorkouts().first().single().id)
+
+        repo.finishWorkout(id)
+        assertEquals(listOf(dao.getWorkout(id)!!.startedAt), dao.observeWorkoutDates().first())
+        assertEquals(2, dao.observeCompletedSets().first().size)
+        val watch = repo.startWorkout(null)
+        repo.setWorkoutWatch(watch, null, null, 300, null)
+        repo.finishWorkout(watch)
+        assertEquals(2, dao.observeWorkoutDates().first().size)
+        assertEquals(setOf(id, watch), dao.observeCompletedWorkouts().first().map { it.id }.toSet())
+        repo.resumeWorkout(id)
+        assertEquals(watch, dao.observeCompletedWorkouts().first().single().id)
+        assertEquals(3, dao.allWorkouts().size)
+    }
+
     /** Разминка не попадает в план шаблона: 1 разминочный + 3 рабочих = план 3. */
     @Test fun templateFromWorkoutCountsOnlyWorkingSets() = runBlocking {
         val workoutId = workoutWithSets(warmups = 1, working = 3)

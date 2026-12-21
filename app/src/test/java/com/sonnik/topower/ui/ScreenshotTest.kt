@@ -26,6 +26,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sonnik.topower.MainActivity
 import com.sonnik.topower.SonnikApp
 import com.sonnik.topower.data.AppSettings
+import com.sonnik.topower.data.BackupCodec
+import com.sonnik.topower.data.BackupCounts
+import com.sonnik.topower.data.BackupFile
 import com.sonnik.topower.domain.ReleaseInfo
 import com.sonnik.topower.data.EquipmentEntity
 import com.sonnik.topower.data.ExerciseEntity
@@ -335,6 +338,29 @@ class ScreenshotTest {
         listWith("Можно тренировать").performScrollToNode(hasText("Провести замеры"))
         compose.onAllNodesWithText("Было", substring = true)[0].performClick()
         waitText("Было", substring = true)
+    }
+
+    @Test fun restorePreviewAndUndo() {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        val repo = app.repository
+        val before = inBackground { repo.dao.backupCounts() }
+        inBackground { repo.importBackup(BackupCodec.encode(BackupFile())) }
+        compose.onAllNodesWithContentDescription("Настройки")[0].performClick()
+        waitText("Таймер отдыха")
+        val undo = "Отменить последнее восстановление"
+        listWith("Таймер отдыха").performScrollToNode(hasText(undo))
+        click(undo)
+        waitText("Тренировок — ${before.workouts}, замеров — ${before.measurements}", substring = true)
+        click("Отмена")
+        org.junit.Assert.assertEquals(BackupCounts(0, 0), inBackground { repo.dao.backupCounts() })
+        click(undo)
+        waitText("Восстановить")
+        click("Восстановить")
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Восстановить данные?").fetchSemanticsNodes().isEmpty() &&
+                compose.onAllNodesWithText("Восстанавливаем данные…").fetchSemanticsNodes().isEmpty()
+        }
+        org.junit.Assert.assertEquals(before, inBackground { repo.dao.backupCounts() })
     }
 
     @Test fun settings() = shoot("08-settings") {

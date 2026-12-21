@@ -1,7 +1,7 @@
 package com.sonnik.topower
 
 import android.app.Application
-import com.sonnik.topower.Flavor
+import androidx.work.WorkManager
 import com.sonnik.topower.backup.BackupWorker
 import com.sonnik.topower.backup.DriveBackup
 import com.sonnik.topower.backup.FileBackup
@@ -9,6 +9,7 @@ import com.sonnik.topower.backup.FileBackupWorker
 import com.sonnik.topower.data.AppDatabase
 import com.sonnik.topower.data.AppSettings
 import com.sonnik.topower.data.Repository
+import com.sonnik.topower.data.RestorePoint
 import com.sonnik.topower.ecosystem.EcosystemChanges
 import com.sonnik.topower.garmin.GarminSync
 import com.sonnik.topower.garmin.GarminWorker
@@ -31,7 +32,8 @@ import java.util.Locale
 class SonnikApp : Application() {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    val repository: Repository by lazy { Repository(AppDatabase.build(this), appScope, settings) }
+    val restorePoint by lazy { RestorePoint(noBackupFilesDir.resolve("before-restore.json")) }
+    val repository: Repository by lazy { Repository(AppDatabase.build(this), appScope, settings, restorePoint) }
     val settings: AppSettings by lazy { AppSettings(this) }
     val restTimer: RestTimer by lazy { RestTimer(this) }
     val reminders: Reminders by lazy { Reminders(this, settings) }
@@ -45,10 +47,7 @@ class SonnikApp : Application() {
         appScope.launch {
             repository.seedDefaultsIfNeeded(settings, russian = Locale.getDefault().language == "ru")
         }
-        // Автокопии на Диск: расписание восстанавливается, если пользователь их включил.
-        if (driveBackup.state.value.connected) BackupWorker.schedule(this)
-        if (fileBackup.state.value.enabled) FileBackupWorker.schedule(this)
-        if (Flavor.GARMIN && garmin.state.value.connected) GarminWorker.schedule(this)
+        restoreBackgroundWork()
         // Приложения экосистемы обновляются сами после любого изменения тренировок.
         // Файл копии на Диске перезаписывается вскоре после изменений.
         repository.observeTrainingChanges {
@@ -89,6 +88,17 @@ class SonnikApp : Application() {
                     }
                 }
         }
+    }
+
+    /** Установка fdroid поверх full сохраняет очередь WorkManager. Оставляем локальную копию,
+     * а задачи сетевых функций снимаем, не трогая дневник и настройки для возврата на full. */
+    internal fun restoreBackgroundWork() {
+        if (!WorkManager.isInitialized()) return
+        if (!Flavor.DRIVE_SIGN_IN) BackupWorker.cancel(this)
+        else if (driveBackup.state.value.connected) BackupWorker.schedule(this)
+        if (!Flavor.GARMIN) GarminWorker.cancel(this)
+        else if (garmin.state.value.connected) GarminWorker.schedule(this)
+        if (fileBackup.state.value.enabled) FileBackupWorker.schedule(this)
     }
 
     /** Когда показатели последний раз получены с сервера; 0 — синхронизации в этой сборке нет. */

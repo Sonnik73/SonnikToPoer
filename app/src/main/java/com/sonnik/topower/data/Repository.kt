@@ -29,6 +29,7 @@ class Repository(
     private val scope: CoroutineScope,
     /** Настройки приложения: уровень набора упражнений хранится в копии и восстанавливается из неё. */
     private val settings: AppSettings? = null,
+    private val restorePoint: RestorePoint? = null,
 ) {
     val dao: AppDao = db.dao()
     private val seedLock = Mutex()
@@ -359,8 +360,13 @@ class Repository(
     /** Полностью заменяет данные содержимым резервной копии. */
     suspend fun importBackup(text: String) {
         // Разбор большой копии — не в главном потоке, иначе экран замирает.
-        val backup = withContext(Dispatchers.Default) { BackupCodec.decode(text) }
+        importBackup(withContext(Dispatchers.Default) { BackupCodec.decode(text) })
+    }
+
+    /** Восстанавливаем именно те данные, которые пользователь проверил в предпросмотре. */
+    internal suspend fun importBackup(backup: BackupFile) {
         db.withTransaction {
+            val previous = restorePoint?.let { exportBackup() }
             dao.clearSets()
             dao.clearWorkoutExercises()
             dao.clearHrCurves()
@@ -385,6 +391,8 @@ class Repository(
             dao.insertHealthDays(backup.healthDays)
             dao.insertWatchActivities(backup.watchActivities)
             dao.insertDayCurves(backup.dayCurves)
+            // Пока транзакция не завершена, ошибка записи откатит замену всех таблиц.
+            if (previous != null) restorePoint.save(previous)
         }
         // Копия из старой версии: добавляем наборы упражнений и новые мышцы, которых в ней ещё не было.
         settings?.let { s ->

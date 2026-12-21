@@ -72,7 +72,7 @@ class MeasurementsTest {
         repo.importBackup(json)
         assertEquals(30.0, db.dao().allMeasurements().single().valueCm, 1e-9)
         // Копия старой версии без поля замеров восстанавливается.
-        repo.importBackup("""{"app":"SonnikToPower","formatVersion":2}""")
+        repo.importBackup("""{"app":"SonnikToPower","formatVersion":2,"exportedAt":1000,"exercises":[],"workouts":[],"workoutExercises":[],"sets":[],"templates":[],"templateExercises":[],"equipment":[]}""")
         assertEquals(0, db.dao().allMeasurements().size)
     }
 }

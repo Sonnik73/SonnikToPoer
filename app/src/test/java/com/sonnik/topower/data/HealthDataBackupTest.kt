@@ -82,7 +82,7 @@ class HealthDataBackupTest {
         assertEquals(listOf(1, 2, 3), curve.toSeries().bpm.map { it.toInt() })
 
         // Копия старой версии без данных с часов восстанавливается и заменяет имеющиеся.
-        repo.importBackup("""{"app":"SonnikToPower","formatVersion":2}""")
+        repo.importBackup("""{"app":"SonnikToPower","formatVersion":2,"exportedAt":1000,"exercises":[],"workouts":[],"workoutExercises":[],"sets":[],"templates":[],"templateExercises":[],"equipment":[]}""")
         assertTrue(db.dao().allHealthDays().isEmpty())
         assertTrue(db.dao().allHrCurves().isEmpty())
         assertTrue(db.dao().allWatchActivities().isEmpty())

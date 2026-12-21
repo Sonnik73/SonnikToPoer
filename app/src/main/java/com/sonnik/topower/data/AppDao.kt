@@ -97,7 +97,7 @@ interface AppDao {
     @Query("SELECT bodyWeight FROM workouts WHERE bodyWeight IS NOT NULL ORDER BY startedAt DESC LIMIT 1")
     suspend fun lastBodyWeight(): Double?
 
-    @Query("SELECT startedAt, bodyWeight FROM workouts WHERE bodyWeight IS NOT NULL ORDER BY startedAt")
+    @Query("SELECT w.startedAt, w.bodyWeight FROM workouts w WHERE w.bodyWeight IS NOT NULL AND " + COUNTED_WORKOUT + " ORDER BY w.startedAt")
     fun observeBodyWeights(): Flow<List<BodyWeightPoint>>
 
     @Transaction
@@ -158,9 +158,9 @@ interface AppDao {
     suspend fun previousSetsForExercise(exerciseId: String, excludeWorkoutId: String, before: Long): List<SetWithContext>
 
     @Query(
-        SETS_WITH_CONTEXT + " ORDER BY w.startedAt"
+        SETS_WITH_CONTEXT + " WHERE w.finishedAt IS NOT NULL ORDER BY w.startedAt"
     )
-    fun observeAllSets(): Flow<List<SetWithContext>>
+    fun observeCompletedSets(): Flow<List<SetWithContext>>
 
     @Query(
         SETS_WITH_CONTEXT + " ORDER BY w.startedAt, we.position, s.position"
@@ -179,8 +179,11 @@ interface AppDao {
     )
     suspend fun lastTrainingUpdate(): Long?
 
-    @Query("SELECT startedAt FROM workouts ORDER BY startedAt")
+    @Query("SELECT w.startedAt FROM workouts w WHERE " + COUNTED_WORKOUT + " ORDER BY w.startedAt")
     fun observeWorkoutDates(): Flow<List<Long>>
+
+    @Query("SELECT w.* FROM workouts w WHERE " + COUNTED_WORKOUT + " ORDER BY w.startedAt")
+    fun observeCompletedWorkouts(): Flow<List<WorkoutEntity>>
 
     @Query("SELECT * FROM workouts ORDER BY startedAt")
     fun observeWorkouts(): Flow<List<WorkoutEntity>>
@@ -196,10 +199,10 @@ interface AppDao {
     @Query("SELECT exerciseId, COUNT(DISTINCT workoutId) AS count FROM workout_exercises GROUP BY exerciseId")
     suspend fun exerciseUsage(): List<ExerciseUsage>
 
-    @Query("SELECT MAX(startedAt) FROM workouts")
+    @Query("SELECT MAX(w.startedAt) FROM workouts w WHERE " + COUNTED_WORKOUT)
     fun observeLastWorkoutStart(): Flow<Long?>
 
-    @Query("SELECT MAX(startedAt) FROM workouts")
+    @Query("SELECT MAX(w.startedAt) FROM workouts w WHERE " + COUNTED_WORKOUT)
     suspend fun lastWorkoutStart(): Long?
 
     /** Мышцы упражнений каждого шаблона. */
@@ -345,6 +348,9 @@ interface AppDao {
 
     // ---- Резервная копия ----
 
+    @Query("SELECT (SELECT COUNT(*) FROM workouts) AS workouts, (SELECT COUNT(*) FROM measurements) AS measurements")
+    suspend fun backupCounts(): BackupCounts
+
     @Query("SELECT * FROM exercises") suspend fun allExercises(): List<ExerciseEntity>
     @Query("SELECT * FROM workouts") suspend fun allWorkouts(): List<WorkoutEntity>
     @Query("SELECT * FROM workout_exercises") suspend fun allWorkoutExercises(): List<WorkoutExerciseEntity>
@@ -383,6 +389,16 @@ interface AppDao {
     @Query("DELETE FROM watch_activities") suspend fun clearWatchActivities()
     @Query("DELETE FROM day_curves") suspend fun clearDayCurves()
 }
+
+data class BackupCounts(val workouts: Int, val measurements: Int)
+
+/** Черновики остаются в истории. Завершённое занятие без подходов учитываем по данным часов. */
+private const val COUNTED_WORKOUT =
+    """w.finishedAt IS NOT NULL AND (
+           w.watchDurationSec IS NOT NULL OR w.calories IS NOT NULL OR w.avgHeartRate IS NOT NULL
+           OR w.maxHeartRate IS NOT NULL OR w.garminActivityId IS NOT NULL
+           OR EXISTS (SELECT 1 FROM workout_exercises item JOIN sets s ON s.workoutExerciseId = item.id
+                      WHERE item.workoutId = w.id))"""
 
 /** Подходы вместе с тренировкой и упражнением; условия и порядок добавляет каждый запрос. */
 private const val SETS_WITH_CONTEXT =

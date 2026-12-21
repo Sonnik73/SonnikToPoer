@@ -1,34 +1,38 @@
 # Публикация в каталогах приложений
 
-## IzzyOnDroid (быстро, подпись остаётся нашей)
+## Перед выпуском на GitHub
 
-Репозиторий IzzyOnDroid берёт готовый APK из [Releases](https://github.com/Sonnik73/SonnikToPoer/releases),
-поэтому уже установленные копии обновляются без переустановки. Новые версии подхватываются автоматически.
+Публикация запускается автоматически при отправке изменений в `main`. Для проверки кандидата
+используйте ветку и ручной запуск Build APK. В разделе Artifacts скачайте оба APK. Для проверки
+обновления нужен тот же сертификат, что у установленной версии.
 
-1. Войти на https://gitlab.com (можно через GitHub).
-2. Открыть https://gitlab.com/IzzyOnDroid/repo/-/issues/new, выбрать шаблон **Inclusion request**.
-3. Вставить текст ниже и отправить.
+1. На тестовом телефоне с предыдущей версией сохраните тренировку с подходами, замер и шаблон.
+   Экспортируйте отдельный JSON. Проверьте обновление поверх старой версии без удаления данных.
+2. Выберите копию прежней версии и сверьте дату и счётчики. Отмените действие. Затем восстановите
+   копию, перезапустите приложение и выберите «Отменить последнее восстановление».
+3. Попробуйте открыть чужой JSON, повреждённый файл и копию с более новым форматом. Дневник и
+   содержимое файлов должны сохраниться. Убедитесь, что автозапись в такие файлы не включилась.
+4. Установите `fdroid` поверх `full` с включёнными автокопиями и Garmin. Проверьте дневник,
+   доступность файловых копий и отсутствие фоновых попыток входа в Google и обращения к Garmin.
 
-```
-Application name: SonnikToPower
-Package name: com.sonnik.topower
-Source code: https://github.com/Sonnik73/SonnikToPoer
-License: GPL-3.0-only
-APK: attached to GitHub Releases (https://github.com/Sonnik73/SonnikToPoer/releases): SonnikToPower-X.Y.apk (please use this one; the -fdroid- APK is for F-Droid reproducible builds)
-Metadata: Fastlane structure in the repo (fastlane/metadata/android, en-US and ru-RU)
-Category: Sports & Health
+Перед публикацией CI проверяет имя пакета, версию и сертификат обоих APK.
+Отпечаток берётся из поля `AllowedAPKSigningKeys` в [метаданных F-Droid](com.sonnik.topower.yml).
+После выпуска сверьте тег с коммитом сборки и убедитесь, что к релизу приложены оба файла.
 
-Short description: Offline workout log: progress, personal records and muscle recovery.
+## IzzyOnDroid
 
-No ads, no trackers. Works offline; the network is optional — update checks on GitHub, dated backups to Google Drive (sign-in uses Google Play Services: NonFreeDep), and Garmin Connect sync through the user's own API key entered in Settings. A separate "fdroid" flavor without Google libraries and without network access is built for F-Droid.
-Interface in Russian and English.
-```
+Перед заявкой проверьте [условия приёма](https://izzyondroid.org/docs/general/AppInclusionPolicy/).
+Они ограничивают использование кода, сгенерированного ИИ. В изменениях 1.57 такой код есть.
+Уточните допустимость включения через [контакты каталога](https://izzyondroid.org/contact/)
+и укажите, как велась разработка. Переход на вариант `fdroid` сам по себе этот вопрос не решает.
 
-## F-Droid (основной каталог, F-Droid собирает сам; воспроизводимая сборка — с нашей подписью)
+Если каталог подтвердит возможность подачи, согласуйте выбор APK. У `full` есть зависимость
+от Google Play services и встроенное обновление с GitHub. У `fdroid` этих функций нет.
+Метаданные и снимки интерфейса лежат в `fastlane/metadata/android` для `en-US` и `ru-RU`.
 
-**Две сборки из одного кода** (`productFlavors` в `app/build.gradle.kts`):
+## F-Droid
 
-| | `full` — GitHub, IzzyOnDroid | `fdroid` — F-Droid |
+| Функция | `full` | `fdroid` |
 |---|---|---|
 | Сервисы Google Play (`play-services-auth`) | есть — копии по датам со входом в Google | нет |
 | Проверка обновлений на GitHub | есть | нет, обновляет клиент F-Droid |
@@ -36,26 +40,27 @@ Interface in Russian and English.
 | Копия файлом на Google Диске через «Сохранить в…» | есть | есть (без входа, через приложение Диска) |
 | Синхронизация с Garmin Connect (Personal API) | есть — после ввода своего ключа API | нет |
 
-CI собирает обе и проверяет, что в `fdroid` нет классов `com.google.android.gms` и разрешения на сеть
-(шаг «Check F-Droid build»). В релизы GitHub идёт `full`.
+CI запускает тесты обоих вариантов. У `fdroid` проверяется отсутствие классов `com.google.android.gms`
+и разрешений `INTERNET` и `REQUEST_INSTALL_PACKAGES`. На GitHub публикуются оба APK.
 
-**Перед подачей:** репозиторий на GitHub должен быть **публичным** — F-Droid собирает из исходников.
+### Воспроизводимая сборка
 
-**Воспроизводимая сборка.** В каждом релизе лежит и `SonnikToPower-fdroid-X.Y.apk` — сборка `fdroid`,
-подписанная нашим ключом. F-Droid собирает её сам из того же коммита, сверяет побайтно и публикует
-**с нашей подписью** (`Binaries` и `AllowedAPKSigningKeys` в метаданных). Поэтому версии из F-Droid и с GitHub
-ставятся друг поверх друга, а обмен данными с «Крепостью» (разрешение уровня `signature`) работает с любой.
-CI проверяет воспроизводимость на каждой сборке (шаг «Check reproducible F-Droid build»): сборка в другой
-папке и без ключа должна совпасть по содержимому. Для этого в `fdroid` отключены профиль ART и сведения о git.
+В каждом релизе нужен файл `SonnikToPower-fdroid-X.Y.apk`, подписанный ключом проекта.
+Поля `Binaries` и `AllowedAPKSigningKeys` позволяют F-Droid проверить этот APK по результату
+[сборки из исходников](https://f-droid.org/en/docs/Reproducible_Builds/) и распространить его
+с исходной подписью. Она нужна для обновления поверх GitHub-версии и обмена с «Крепостью»
+по разрешению уровня `signature`. CI дополнительно сравнивает содержимое APK из разных каталогов
+сборки. В `fdroid` отключены профиль ART и сведения о Git.
 
+### Подача заявки
 
-1. Войти на https://gitlab.com, сделать форк https://gitlab.com/fdroid/fdroiddata.
-2. В форке создать ветку `com.sonnik.topower` и файл `metadata/com.sonnik.topower.yml`
-   с содержимым [com.sonnik.topower.yml](com.sonnik.topower.yml).
-3. Открыть merge request в `fdroid/fdroiddata` (шаблон «App inclusion») и отметить пункты чек-листа:
-   приложение открытое (GPL-3.0); сборка `fdroid` — без проприетарных библиотек, без сети, трекеров и рекламы.
-4. Ответить на вопросы рецензентов. После принятия F-Droid соберёт сборку `fdroid` с тега `v1.33`,
-   а новые теги `vX.Y` будет находить сам.
+1. Убедитесь, что исходники и подписанный APK доступны публично.
+2. В [примере метаданных](com.sonnik.topower.yml) указан проверенный релиз 1.56. Перед заявкой
+   обновите `versionName`, `versionCode`, `CurrentVersion` и `CurrentVersionCode` по выпущенному
+   релизу. В поле `commit` укажите полный хеш коммита тега из `git rev-parse 'vX.Y^{commit}'`.
+3. Следуйте [инструкции F-Droid](https://f-droid.org/docs/Submitting_to_F-Droid_Quick_Start_Guide/).
+   Для запроса на включение в [fdroiddata](https://gitlab.com/fdroid/fdroiddata) подготовьте
+   `metadata/com.sonnik.topower.yml`. Проверьте файл с помощью `fdroid lint com.sonnik.topower`.
 
 ## При каждом выпуске
 

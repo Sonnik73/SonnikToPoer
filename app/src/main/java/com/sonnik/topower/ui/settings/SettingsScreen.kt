@@ -23,6 +23,7 @@ import com.sonnik.topower.ui.LocalAppSettings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +61,10 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
     var pendingImport by remember { mutableStateOf<Uri?>(null) }
 
     val exportDone = stringResource(R.string.export_done)
-    val importDone = stringResource(R.string.import_done)
+    val app = context.applicationContext as SonnikApp
+    val undoAvailable by app.restorePoint.available.collectAsStateWithLifecycle()
+    var showUndo by remember { mutableStateOf(false) }
+    var deleteUndo by remember { mutableStateOf(false) }
     val errorTemplate = stringResource(R.string.backup_error, "%s")
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
@@ -135,6 +139,12 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
                     onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.import_backup)) }
+                if (undoAvailable) {
+                    OutlinedButton(onClick = { showUndo = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.backup_undo))
+                    }
+                    TextButton(onClick = { deleteUndo = true }) { Text(stringResource(R.string.backup_delete_point)) }
+                }
                 OutlinedButton(
                     onClick = { csvLauncher.launch("SonnikToPower-${fileTimestamp()}.csv") },
                     modifier = Modifier.fillMaxWidth(),
@@ -180,25 +190,25 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
     }
 
     pendingImport?.let { uri ->
+        RestoreBackupDialog(load = { app.fileBackup.readBackup(uri) }, onDismiss = { pendingImport = null })
+    }
+    if (showUndo) {
+        RestoreBackupDialog(load = { app.restorePoint.read() }, onDismiss = { showUndo = false })
+    }
+    if (deleteUndo) {
         ConfirmDialog(
-            title = stringResource(R.string.import_confirm_title),
-            text = stringResource(R.string.import_confirm_text),
-            confirmText = stringResource(R.string.import_backup),
+            title = stringResource(R.string.backup_delete_point),
+            text = stringResource(R.string.backup_delete_point_confirm),
             onConfirm = {
                 scope.launch {
                     try {
-                        val json = withContext(Dispatchers.IO) {
-                            context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
-                                ?: error("Cannot open file")
-                        }
-                        repo.importBackup(json)
-                        toast(importDone)
-                    } catch (e: Exception) {
-                        toast(errorTemplate.format(e.message ?: e.javaClass.simpleName))
+                        app.restorePoint.delete()
+                    } catch (e: java.io.IOException) {
+                        toast(errorTemplate.format(e.message))
                     }
                 }
             },
-            onDismiss = { pendingImport = null },
+            onDismiss = { deleteUndo = false },
         )
     }
 }

@@ -37,7 +37,6 @@ import com.sonnik.topower.R
 import com.sonnik.topower.SonnikApp
 import com.sonnik.topower.backup.DriveAuth
 import com.sonnik.topower.backup.RemoteBackup
-import com.sonnik.topower.ui.common.ConfirmDialog
 import com.sonnik.topower.ui.common.SectionCard
 import com.sonnik.topower.ui.common.formatDateTime
 import kotlinx.coroutines.launch
@@ -54,7 +53,6 @@ fun DriveBackupSettings() {
     var toRestore by remember { mutableStateOf<RemoteBackup?>(null) }
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
-    val restoredText = stringResource(R.string.drive_restored)
     val savedText = stringResource(R.string.drive_saved)
     val noAccessText = stringResource(R.string.drive_no_access)
     val signInFailed = stringResource(R.string.drive_sign_in_failed, "%s")
@@ -132,19 +130,7 @@ fun DriveBackupSettings() {
         BackupListDialog(list, onPick = { backups = null; toRestore = it }, onDismiss = { backups = null })
     }
     toRestore?.let { item ->
-        ConfirmDialog(
-            title = stringResource(R.string.import_confirm_title),
-            text = stringResource(R.string.drive_restore_confirm, formatDateTime(item.modified)),
-            confirmText = stringResource(R.string.drive_restore),
-            onConfirm = {
-                scope.launch {
-                    runCatching { backup.restore(item) }
-                        .onSuccess { toast(restoredText) }
-                        .onFailure { toast(it.message ?: it.javaClass.simpleName) }
-                }
-            },
-            onDismiss = { toRestore = null },
-        )
+        RestoreBackupDialog(load = { backup.readBackup(item) }, onDismiss = { toRestore = null })
     }
 }
 

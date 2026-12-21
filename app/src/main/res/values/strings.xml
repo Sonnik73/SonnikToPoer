@@ -165,11 +165,21 @@
 
     <!-- Settings -->
     <string name="backup_title">Backup</string>
-    <string name="backup_description">All data is stored only on this phone. Save a backup file regularly so you don\'t lose it.</string>
+    <string name="backup_description">Backups include workouts, measurements and watch data. The JSON file is not encrypted. Keep it in a safe place.</string>
+    <string name="import_confirm_text">Backup from %1$s\nWorkouts — %2$d, measurements — %3$d.\n\nOn this phone\nWorkouts — %4$d, measurements — %5$d.\n\nThe backup will replace the current data. This phone keeps one local copy so you can undo the most recent restore.</string>
+    <string name="backup_invalid">The file is damaged or unsupported. Choose another SonnikToPower backup or create a new file.</string>
+    <string name="backup_unreadable">Could not read the backup. Check file access and try again.</string>
+    <string name="backup_checking">Checking backup…</string>
+    <string name="backup_restoring">Restoring data…</string>
+    <string name="backup_restore_failed">Could not restore the backup. Check available storage and try again.</string>
+    <string name="backup_undo">Undo last restore</string>
+    <string name="backup_delete_point">Delete undo copy</string>
+    <string name="backup_delete_point_confirm">The previous data will be removed from this phone. Your current log will stay intact.</string>
+    <string name="file_backup_restore_hint">\nAfter restoring, the app will save changes to this file.</string>
+    <string name="file_backup_overwrite_confirm">Replace the selected file with data from this phone and enable automatic backups to it? You cannot undo this overwrite.</string>
     <string name="export_backup">Save to file</string>
     <string name="import_backup">Restore from file</string>
     <string name="import_confirm_title">Restore data?</string>
-    <string name="import_confirm_text">All current data will be replaced with the data from the file. This cannot be undone.</string>
     <string name="export_done">Backup saved</string>
     <string name="import_done">Data restored</string>
     <string name="backup_error">Error: %s</string>
@@ -709,11 +719,9 @@
     <string name="drive_sign_in_again_button">Sign in again</string>
     <string name="drive_disconnect">Disconnect Google Drive</string>
     <string name="drive_loading">Loading backups…</string>
-    <string name="drive_restore_confirm">All current data will be replaced with the backup from %s.</string>
     <string name="drive_pick_backup">Backups on Google Drive</string>
     <string name="drive_no_backups">No backups on Drive yet.</string>
     <string name="drive_size_kb">%d KB</string>
-    <string name="drive_restored">Data restored from the backup</string>
     <string name="drive_saved">Backup saved to Google Drive</string>
     <string name="drive_no_access">Google did not grant Drive access</string>
     <string name="drive_sign_in_failed">Sign-in failed: %s</string>
@@ -738,8 +746,6 @@
     <string name="file_backup_attached">File connected — the backup will be saved to it.</string>
     <string name="file_backup_saved">Backup saved to the file</string>
     <string name="file_backup_no_access">No access to the file — pick it again</string>
-    <string name="file_backup_found_title">The file already has a backup</string>
-    <string name="file_backup_found_text">Backup from %1$s, workouts: %2$d. Restore your data from it (current data will be replaced) or overwrite the file with data from this phone?</string>
     <string name="file_backup_restore">Restore</string>
     <string name="file_backup_overwrite">Overwrite the file</string>
     <string name="drive_account_title">Dated backups — with Google sign-in</string>

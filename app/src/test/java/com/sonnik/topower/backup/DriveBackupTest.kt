@@ -81,7 +81,9 @@ class DriveBackupTest {
         b.backupNow()
         db.dao().clearExercises()
         db.dao().insertExercises(listOf(ExerciseEntity(name = "Новое")))
-        b.restore(b.list().first())
+        val preview = b.readBackup(b.list().first())
+        assertEquals("Новое", db.dao().allExercises().single().name)
+        repo.importBackup(preview)
         assertEquals(listOf("Из копии"), db.dao().allExercises().map { it.name })
     }
 

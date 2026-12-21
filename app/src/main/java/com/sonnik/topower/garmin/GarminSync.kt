@@ -80,8 +80,8 @@ data class GarminState(
  * Garmin не публикует лимиты, а за превышение блокирует. Поэтому запросы расходуются бережно:
  * у автоматической синхронизации есть дневной предел ([REQUESTS_PER_DAY]), она делится на лёгкую
  * и полную ([FULL_EVERY_MS]), а на ответ «слишком много запросов» приложение перестаёт ходить
- * в сеть надолго ([RATE_LIMIT_FIRST_MS]) и предел уменьшает. Синхронизация по кнопке в настройках
- * идёт и поверх предела, и во время паузы — это выбор пользователя ([syncNow] с manual = true).
+ * в сеть надолго ([RATE_LIMIT_FIRST_MS]) и предел уменьшает. По кнопке можно выйти за дневной
+ * предел, но срок ожидания, заданный Garmin, действует и для ручных попыток.
  */
 class GarminSync(
     private val context: Context,
@@ -171,7 +171,6 @@ class GarminSync(
         val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
         // Сначала пауза: у кого она перешла из прошлой версии, тот и предел запросов получает уменьшенный.
         val pausedUntil = ratePauseUntil(now)
-        val cap = requestLimit(today, now)
         val allowedAt = if (manual) manualAllowedAt(now, pausedUntil) else pausedUntil
         if (now < allowedAt) {
             _state.value = _state.value.copy(
@@ -181,10 +180,12 @@ class GarminSync(
                 ),
                 errorKind = GarminError.RATE_LIMIT,
                 errorDetail = prefs.getString(KEY_ERROR_DETAIL, null),
-                requestLimit = cap,
+                requestLimit = prefs.getInt(KEY_REQ_CAP, REQUESTS_PER_DAY),
             )
             return@withLock false
         }
+        // Заблокированные попытки на следующий день не должны поднимать предел раз за разом.
+        val cap = requestLimit(today, now)
         val spent = spentToday(today)
         _state.value = _state.value.copy(running = true)
         prefs.edit().putLong(KEY_ATTEMPT, now).apply()
@@ -246,15 +247,20 @@ class GarminSync(
             // срок, названный Garmin, обязателен. И предел на день уменьшаем: раз Garmin отказал,
             // своих запросов для него было много.
             val strikes = prefs.getInt(KEY_RATE_STRIKES, 0)
-            val advised = (e.retryInSeconds?.times(1000) ?: 0L) + RATE_MARGIN_MS
-            val pause = maxOf(RATE_LIMIT_FIRST_MS shl strikes.coerceAtMost(5), advised).coerceAtMost(RATE_LIMIT_MAX_MS)
-            prefs.edit().putLong(KEY_RATE_UNTIL, now + pause).putLong(KEY_RATE_LAST, now).putInt(KEY_RATE_STRIKES, strikes + 1)
+            // Ограничиваем только собственную паузу. Сервер может потребовать больше суток.
+            val backoff = (RATE_LIMIT_FIRST_MS shl strikes.coerceIn(0, 5)).coerceAtMost(RATE_LIMIT_MAX_MS)
+            val advisedUntil = e.retryInSeconds?.takeIf { it > 0 }?.let { seconds ->
+                val maxSeconds = (Long.MAX_VALUE - now - RATE_MARGIN_MS) / 1000
+                now + seconds.coerceAtMost(maxSeconds) * 1000 + RATE_MARGIN_MS
+            } ?: 0L
+            val pauseUntil = maxOf(now + backoff, advisedUntil)
+            prefs.edit().putLong(KEY_RATE_UNTIL, pauseUntil).putLong(KEY_RATE_LAST, now).putInt(KEY_RATE_STRIKES, strikes + 1)
                 // Названный Garmin срок запоминается отдельно: его ждёт и ручная синхронизация.
-                .putLong(KEY_RATE_ADVISORY, if (e.retryInSeconds != null) now + advised else 0L)
+                .putLong(KEY_RATE_ADVISORY, advisedUntil)
                 .putInt(KEY_REQ_CAP, maxOf(REQUESTS_MIN_DAY, cap / 2)).apply()
             fail(
                 GarminError.RATE_LIMIT,
-                context.getString(R.string.garmin_error_rate_limit, formatTime(now + pause)),
+                context.getString(R.string.garmin_error_rate_limit, formatTime(pauseUntil)),
                 detail = e.detail?.take(200),
             )
         } catch (e: IOException) {
@@ -282,7 +288,8 @@ class GarminSync(
             prefs.edit().putLong(KEY_RATE_UNTIL, prefs.getLong(KEY_ATTEMPT, 0L) + RATE_LIMIT_FIRST_MS)
                 .putInt(KEY_RATE_STRIKES, 1).putInt(KEY_REQ_CAP, REQUESTS_PER_DAY / 2).apply()
         }
-        return prefs.getLong(KEY_RATE_UNTIL, 0L)
+        // В 1.56 общий таймер мог быть короче уже сохранённого срока от Garmin.
+        return maxOf(prefs.getLong(KEY_RATE_UNTIL, 0L), prefs.getLong(KEY_RATE_ADVISORY, 0L))
     }
 
     /**

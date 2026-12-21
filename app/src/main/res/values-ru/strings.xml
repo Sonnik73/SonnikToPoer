@@ -157,11 +157,21 @@
     <string name="rename">Переименовать</string>
 
     <string name="backup_title">Резервная копия</string>
-    <string name="backup_description">Все данные хранятся только на телефоне. Регулярно сохраняйте резервную копию в файл, чтобы не потерять их.</string>
+    <string name="backup_description">Резервная копия включает дневник, замеры и показатели часов. JSON не зашифрован. Храните его в безопасном месте.</string>
+    <string name="import_confirm_text">Копия от %1$s\nТренировок — %2$d, замеров — %3$d.\n\nСейчас на телефоне\nТренировок — %4$d, замеров — %5$d.\n\nДанные из копии заменят текущие. На телефоне сохранится одна копия для отмены последнего восстановления.</string>
+    <string name="backup_invalid">Файл повреждён или имеет неподдерживаемый формат. Выберите другую копию SonnikToPower или создайте новый файл.</string>
+    <string name="backup_unreadable">Не удалось прочитать копию. Проверьте доступ к файлу и попробуйте ещё раз.</string>
+    <string name="backup_checking">Проверяем копию…</string>
+    <string name="backup_restoring">Восстанавливаем данные…</string>
+    <string name="backup_restore_failed">Не удалось восстановить данные. Проверьте свободное место и попробуйте ещё раз.</string>
+    <string name="backup_undo">Отменить последнее восстановление</string>
+    <string name="backup_delete_point">Удалить копию для отмены</string>
+    <string name="backup_delete_point_confirm">Предыдущие данные будут удалены с телефона. Текущий дневник останется без изменений.</string>
+    <string name="file_backup_restore_hint">\nПосле восстановления приложение будет сохранять изменения в этот файл.</string>
+    <string name="file_backup_overwrite_confirm">Заменить содержимое выбранного файла данными с телефона и включить автосохранение в него? Вернуть старый файл будет нельзя.</string>
     <string name="export_backup">Сохранить в файл</string>
     <string name="import_backup">Восстановить из файла</string>
     <string name="import_confirm_title">Восстановить данные?</string>
-    <string name="import_confirm_text">Все текущие данные будут заменены данными из файла. Это действие нельзя отменить.</string>
     <string name="export_done">Резервная копия сохранена</string>
     <string name="import_done">Данные восстановлены</string>
     <string name="backup_error">Ошибка: %s</string>
@@ -700,11 +710,9 @@
     <string name="drive_sign_in_again_button">Войти заново</string>
     <string name="drive_disconnect">Отключить Google Диск</string>
     <string name="drive_loading">Загружаем список копий…</string>
-    <string name="drive_restore_confirm">Все текущие данные будут заменены копией от %s.</string>
     <string name="drive_pick_backup">Копии на Google Диске</string>
     <string name="drive_no_backups">Копий на Диске пока нет.</string>
     <string name="drive_size_kb">%d КБ</string>
-    <string name="drive_restored">Данные восстановлены из копии</string>
     <string name="drive_saved">Копия сохранена на Google Диск</string>
     <string name="drive_no_access">Google не выдал доступ к Диску</string>
     <string name="drive_sign_in_failed">Вход не удался: %s</string>
@@ -729,8 +737,6 @@
     <string name="file_backup_attached">Файл подключён — копия сохранится в него.</string>
     <string name="file_backup_saved">Копия сохранена в файл</string>
     <string name="file_backup_no_access">Нет доступа к файлу — выберите его заново</string>
-    <string name="file_backup_found_title">В файле уже есть копия</string>
-    <string name="file_backup_found_text">Копия от %1$s, тренировок: %2$d. Восстановить данные из неё (текущие заменятся) или перезаписать файл данными с этого телефона?</string>
     <string name="file_backup_restore">Восстановить</string>
     <string name="file_backup_overwrite">Перезаписать файл</string>
     <string name="drive_account_title">Копии по датам — со входом в Google</string>

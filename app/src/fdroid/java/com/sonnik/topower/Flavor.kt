@@ -13,6 +13,8 @@ import com.sonnik.topower.garmin.SecretStore
 object Flavor {
     const val UPDATE_CHECKS = false
 
+    const val DRIVE_SIGN_IN = false
+
     const val GARMIN = false
 
     fun driveStore(context: Context): suspend () -> BackupStore = {

@@ -17,6 +17,8 @@ object Flavor {
     /** Проверять обновления на GitHub — у F-Droid обновлениями занимается его клиент. */
     const val UPDATE_CHECKS = true
 
+    const val DRIVE_SIGN_IN = true
+
     /** Синхронизация с Garmin Connect — только в сборке с сетью. */
     const val GARMIN = true
 

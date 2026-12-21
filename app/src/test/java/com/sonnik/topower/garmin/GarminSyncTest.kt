@@ -804,6 +804,28 @@ class GarminSyncTest {
         assertEquals(sent, api.total)
     }
 
+    @Test fun longServerPauseSurvivesRestartAndAppliesToBothSyncModes() = runBlocking {
+        assertTrue(sync.connect("my-key", now))
+        val refusedAt = now + 61 * min
+        val retryAt = refusedAt + 48 * 60 * min + min
+        api.failure = GarminRateLimitException(retryInSeconds = 48L * 3600)
+        assertFalse(sync.syncNow(refusedAt))
+        assertEquals(retryAt, prefs.getLong("rate_until", 0L))
+        val sent = api.total
+        api.failure = null
+        // Ранее 1.56 сохраняла короткий таймер, но полный срок оставляла в rate_advisory_until.
+        prefs.edit().putLong("rate_until", refusedAt + RATE_LIMIT_MAX_MS).commit()
+        val restarted = newSync()
+        assertFalse(restarted.syncNow(refusedAt + 25 * 60 * min))
+        assertFalse(restarted.syncNow(refusedAt + 25 * 60 * min, manual = true))
+        assertFalse(restarted.syncNow(retryAt - 1))
+        assertEquals(sent, api.total)
+        assertEquals(REQUESTS_PER_DAY / 2, restarted.state.value.requestLimit)
+        assertTrue(restarted.syncNow(retryAt))
+        assertTrue(api.total > sent)
+        assertEquals(0L, prefs.getLong("rate_advisory_until", -1L))
+    }
+
     /** Дневной предел запросов: когда он исчерпан, синхронизация не ходит в сеть до завтра. */
     @Test fun dailyRequestBudgetStopsSyncing() = runBlocking {
         prefs.edit().putInt("requests_cap", 12).commit()

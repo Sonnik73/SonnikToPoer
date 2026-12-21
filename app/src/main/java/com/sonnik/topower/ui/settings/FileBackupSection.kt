@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -26,17 +25,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonnik.topower.R
 import com.sonnik.topower.SonnikApp
 import com.sonnik.topower.backup.FileBackupWorker
-import com.sonnik.topower.data.BackupCodec
 import com.sonnik.topower.ui.common.formatDateTime
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
 
 private const val FILE_NAME = "SonnikToPower.json"
 private val JSON_TYPES = arrayOf("application/json", "text/plain", "application/octet-stream")
-
-/** В файле, который подключают, уже есть копия: восстановить из неё или перезаписать. */
-private data class FoundBackup(val uri: Uri, val text: String, val exportedAt: Long, val workouts: Int)
 
 /**
  * Копия одним файлом, как в Pin: файл создаётся через окно «Сохранить в…» (выбрать Google Диск),
@@ -48,13 +41,12 @@ fun ColumnScope.FileBackupSection() {
     val fileBackup = (context.applicationContext as SonnikApp).fileBackup
     val state by fileBackup.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var found by remember { mutableStateOf<FoundBackup?>(null) }
+    var pendingFile by remember { mutableStateOf<Uri?>(null) }
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
     val createdText = stringResource(R.string.file_backup_created)
     val attachedText = stringResource(R.string.file_backup_attached)
     val savedText = stringResource(R.string.file_backup_saved)
-    val restoredText = stringResource(R.string.drive_restored)
 
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
@@ -63,18 +55,7 @@ fun ColumnScope.FileBackupSection() {
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val text = fileBackup.readBackup(uri)
-            if (text == null) {
-                // Пустой или чужой файл — просто пишем в него.
-                FileBackupWorker.attach(context, uri)
-                toast(attachedText)
-            } else {
-                val backup = withContext(Dispatchers.Default) { BackupCodec.decode(text) }
-                found = FoundBackup(uri, text, backup.exportedAt, backup.workouts.size)
-            }
-        }
+        pendingFile = uri
     }
 
     Text(stringResource(R.string.file_backup_title), style = MaterialTheme.typography.titleSmall)
@@ -119,30 +100,14 @@ fun ColumnScope.FileBackupSection() {
         TextButton(onClick = { FileBackupWorker.detach(context) }) { Text(stringResource(R.string.file_backup_detach)) }
     }
 
-    found?.let { f ->
-        AlertDialog(
-            onDismissRequest = { found = null },
-            title = { Text(stringResource(R.string.file_backup_found_title)) },
-            text = { Text(stringResource(R.string.file_backup_found_text, formatDateTime(f.exportedAt), f.workouts)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    found = null
-                    scope.launch {
-                        runCatching { fileBackup.restore(f.text) }
-                            .onSuccess {
-                                FileBackupWorker.attach(context, f.uri, writeNow = false)
-                                toast(restoredText)
-                            }
-                            .onFailure { toast(it.message ?: it.javaClass.simpleName) }
-                    }
-                }) { Text(stringResource(R.string.file_backup_restore)) }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    found = null
-                    FileBackupWorker.attach(context, f.uri)
-                    toast(attachedText)
-                }) { Text(stringResource(R.string.file_backup_overwrite)) }
+    pendingFile?.let { uri ->
+        RestoreBackupDialog(
+            load = { fileBackup.readBackup(uri) },
+            onDismiss = { pendingFile = null },
+            onRestored = { FileBackupWorker.attach(context, uri, writeNow = false) },
+            onOverwrite = {
+                FileBackupWorker.attach(context, uri)
+                toast(attachedText)
             },
         )
     }

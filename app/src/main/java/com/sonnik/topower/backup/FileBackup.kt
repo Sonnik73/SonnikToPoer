@@ -5,8 +5,11 @@ import android.content.Intent
 import android.net.Uri
 import com.sonnik.topower.R
 import com.sonnik.topower.data.BackupCodec
+import com.sonnik.topower.data.BackupFile
+import com.sonnik.topower.data.InvalidBackupException
 import com.sonnik.topower.data.Repository
 import com.sonnik.topower.ecosystem.EcosystemChanges
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,6 +63,7 @@ class FileBackup(
     )
     val state: StateFlow<FileBackupState> = _state.asStateFlow()
 
+    @Synchronized
     private fun update(change: (FileBackupState) -> FileBackupState) {
         val s = change(_state.value)
         prefs.edit().putString(KEY_URI, s.uri).putLong(KEY_LAST, s.lastAt).putString(KEY_ERROR, s.error).apply()
@@ -67,10 +71,10 @@ class FileBackup(
     }
 
     /** Запоминает выбранный файл; доступ к нему сохраняется и после перезапуска телефона. */
-    fun attach(uri: Uri) {
+    fun attach(uri: Uri, restored: Boolean = false) {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }
-        update { FileBackupState(uri = uri.toString()) }
+        update { FileBackupState(uri = uri.toString(), lastAt = if (restored) System.currentTimeMillis() else 0L) }
     }
 
     /** Перестаёт писать в файл. Сам файл остаётся. */
@@ -97,30 +101,34 @@ class FileBackup(
             return@withLock true
         }
         try {
-            io.write(uri, repository.exportBackup().toByteArray(Charsets.UTF_8))
-            update { it.copy(lastAt = now, error = null) }
+            // Файл на Диске мог измениться на другом устройстве после подключения.
+            // Проверяем до открытия на запись, которое само по себе обнуляет содержимое.
+            val bytes = io.read(uri) ?: throw FileNotFoundException()
+            if (s.lastAt != 0L || bytes.isNotEmpty()) decode(bytes)
+            val snapshot = repository.exportBackup().toByteArray(Charsets.UTF_8)
+            if (_state.value !== s) return@withLock false
+            io.write(uri, snapshot)
+            update { if (it === s) it.copy(lastAt = now, error = null) else it }
             true
-        } catch (e: SecurityException) {
-            update { it.copy(error = context.getString(R.string.file_backup_no_access)) }
-            false
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            update { it.copy(error = e.message ?: e.javaClass.simpleName) }
+            val message = when (e) {
+                is InvalidBackupException -> context.getString(R.string.backup_invalid)
+                is SecurityException, is FileNotFoundException -> context.getString(R.string.file_backup_no_access)
+                else -> e.message ?: e.javaClass.simpleName
+            }
+            update { if (it === s) it.copy(error = message) else it }
             false
         }
     }
 
-    /** Копия из файла [uri], если это копия SonnikToPower с тренировками или упражнениями; иначе null. */
-    suspend fun readBackup(uri: Uri): String? {
-        val text = runCatching { io.read(uri)?.toString(Charsets.UTF_8) }.getOrNull()?.takeIf { it.isNotBlank() } ?: return null
-        // Разбор большой копии — не в главном потоке.
-        val backup = withContext(Dispatchers.Default) { runCatching { BackupCodec.decode(text) }.getOrNull() } ?: return null
-        return text.takeIf { backup.workouts.isNotEmpty() || backup.exercises.isNotEmpty() }
-    }
+    /** Открытие существующего файла всегда требует читаемой копии, включая копии без тренировок. */
+    suspend fun readBackup(uri: Uri): BackupFile =
+        decode(io.read(uri) ?: throw FileNotFoundException())
 
-    /** Заменяет данные содержимым файла и запоминает время, чтобы сразу не перезаписывать его тем же. */
-    suspend fun restore(text: String, now: Long = System.currentTimeMillis()) {
-        repository.importBackup(text)
-        update { it.copy(lastAt = now, error = null) }
+    private suspend fun decode(bytes: ByteArray): BackupFile = withContext(Dispatchers.Default) {
+        BackupCodec.decode(bytes.toString(Charsets.UTF_8))
     }
 
     private companion object {

@@ -63,9 +63,9 @@ import java.util.Locale
 fun StatsScreen(openExercise: (String) -> Unit) {
     val repo = LocalRepository.current
     val dates by remember { repo.dao.observeWorkoutDates() }.collectAsStateWithLifecycle(initialValue = null)
-    val sets by remember { repo.dao.observeAllSets() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val sets by remember { repo.dao.observeCompletedSets() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val bodyWeights by remember { repo.dao.observeBodyWeights() }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val workouts by remember { repo.dao.observeWorkouts() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val workouts by remember { repo.dao.observeCompletedWorkouts() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val exercises by remember { repo.dao.observeExercises(includeArchived = true) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val healthDays by remember { repo.dao.observeHealthDays() }.collectAsStateWithLifecycle(initialValue = emptyList())

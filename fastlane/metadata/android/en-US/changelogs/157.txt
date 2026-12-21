@@ -1,0 +1,4 @@
+• Review the backup date, workout count and measurements before restoring. Undo the last restore on this phone
+• Unreadable or unsupported backups are no longer connected for automatic writes
+• Weekly counts and overall statistics include completed workouts with logged sets or watch data
+• Sync respects the wait requested by Garmin even when it exceeds 24 hours

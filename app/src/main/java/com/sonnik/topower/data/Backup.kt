@@ -1,22 +1,25 @@
 package com.sonnik.topower.data
 
+import kotlinx.serialization.Required
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.time.LocalDate
 
 const val BACKUP_APP_ID = "SonnikToPower"
 const val BACKUP_FORMAT_VERSION = 2
 
+/** Поля, которые записываются с первой версии, должны присутствовать даже в пустой копии. */
 @Serializable
 data class BackupFile(
-    val app: String = BACKUP_APP_ID,
-    val formatVersion: Int = BACKUP_FORMAT_VERSION,
-    val exportedAt: Long = now(),
-    val exercises: List<ExerciseEntity> = emptyList(),
-    val workouts: List<WorkoutEntity> = emptyList(),
-    val workoutExercises: List<WorkoutExerciseEntity> = emptyList(),
-    val sets: List<SetEntity> = emptyList(),
-    val templates: List<TemplateEntity> = emptyList(),
-    val templateExercises: List<TemplateExerciseEntity> = emptyList(),
+    @Required val app: String = BACKUP_APP_ID,
+    @Required val formatVersion: Int = BACKUP_FORMAT_VERSION,
+    @Required val exportedAt: Long = now(),
+    @Required val exercises: List<ExerciseEntity> = emptyList(),
+    @Required val workouts: List<WorkoutEntity> = emptyList(),
+    @Required val workoutExercises: List<WorkoutExerciseEntity> = emptyList(),
+    @Required val sets: List<SetEntity> = emptyList(),
+    @Required val templates: List<TemplateEntity> = emptyList(),
+    @Required val templateExercises: List<TemplateExerciseEntity> = emptyList(),
     val equipment: List<EquipmentEntity> = emptyList(),
     /** С 1.38; в копиях старых версий поля нет — замеров просто нет. */
     val measurements: List<MeasurementEntity> = emptyList(),
@@ -42,15 +45,49 @@ object BackupCodec {
     fun encode(backup: BackupFile): String = json.encodeToString(BackupFile.serializer(), backup)
 
     fun decode(text: String): BackupFile {
-        val backup = try {
-            json.decodeFromString(BackupFile.serializer(), text)
-        } catch (e: Exception) {
-            throw InvalidBackupException("Not a valid backup file: ${e.message}")
+        try {
+            val backup = json.decodeFromString(BackupFile.serializer(), text)
+            require(backup.app == BACKUP_APP_ID && backup.formatVersion in 1..BACKUP_FORMAT_VERSION)
+            backup.checkContents()
+            return backup
+        } catch (e: IllegalArgumentException) {
+            // Сообщение парсера может содержать личные данные из файла.
+            throw InvalidBackupException("Invalid or incompatible SonnikToPower backup")
+        } catch (e: java.time.format.DateTimeParseException) {
+            throw InvalidBackupException("Invalid date in backup")
         }
-        if (backup.app != BACKUP_APP_ID) throw InvalidBackupException("Unknown backup source: ${backup.app}")
-        if (backup.formatVersion > BACKUP_FORMAT_VERSION) {
-            throw InvalidBackupException("Backup was made by a newer app version")
-        }
-        return backup
     }
+
+    /** Проверяем связи и ключи до показа предпросмотра, пока база и файл не затронуты. */
+    private fun BackupFile.checkContents() {
+        val exerciseIds = exercises.keys { it.id }
+        val workoutIds = workouts.keys { it.id }
+        val itemIds = workoutExercises.keys { it.id }
+        val templateIds = templates.keys { it.id }
+        sets.keys { it.id }
+        templateExercises.keys { it.id }
+        equipment.keys { it.id }
+        measurements.keys { it.id }
+        hrCurves.keys { it.workoutId }
+        healthDays.keys { it.date }
+        watchActivities.keys { it.id }
+        dayCurves.keys { it.date to it.kind }
+
+        require(workoutExercises.all { it.workoutId in workoutIds && it.exerciseId in exerciseIds })
+        require(sets.all { it.workoutExerciseId in itemIds })
+        require(templateExercises.all { it.templateId in templateIds && it.exerciseId in exerciseIds })
+        healthDays.forEach { LocalDate.parse(it.date) }
+        hrCurves.forEach {
+            require(it.workoutId in workoutIds && it.stepMs > 0)
+            it.toSeries()
+        }
+        dayCurves.forEach {
+            LocalDate.parse(it.date)
+            require(it.stepMs > 0)
+            it.toSeries()
+        }
+    }
+
+    private inline fun <T, K> List<T>.keys(key: (T) -> K): Set<K> =
+        mapTo(HashSet(), key).also { require(it.size == size) }
 }

@@ -39,18 +39,23 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
           SCREENSHOTS: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
-        run: ./gradlew --no-daemon testFullReleaseUnitTest assembleFullRelease assembleFdroidRelease
+        run: |
+          # Скриншоты для документации сохраняет только основная сборка.
+          env -u SCREENSHOTS ./gradlew --no-daemon testFdroidReleaseUnitTest
+          ./gradlew --no-daemon testFullReleaseUnitTest assembleFullRelease assembleFdroidRelease
 
       # Сборка для F-Droid не должна содержать несвободных библиотек и просить доступ в сеть.
       - name: Check F-Droid build
         run: |
           APK=$(ls app/build/outputs/apk/fdroid/release/app-fdroid-release*.apk)
           AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          "$AAPT2" dump permissions "$APK"
-          if "$AAPT2" dump permissions "$APK" | grep -q "android.permission.INTERNET"; then
-            echo "::error::The fdroid build must not request INTERNET"; exit 1
+          permissions=$("$AAPT2" dump permissions "$APK")
+          echo "$permissions"
+          if grep -Eq 'android[.]permission[.](INTERNET|REQUEST_INSTALL_PACKAGES)' <<< "$permissions"; then
+            echo "::error::The fdroid build must not request network or package installation access"; exit 1
           fi
-          if unzip -p "$APK" 'classes*.dex' | grep -aq "Lcom/google/android/gms"; then
+          unzip -p "$APK" 'classes*.dex' > "$RUNNER_TEMP/fdroid.dex"
+          if grep -aq "Lcom/google/android/gms" "$RUNNER_TEMP/fdroid.dex"; then
             echo "::error::The fdroid build contains Google Play services"; exit 1
           fi
 
@@ -96,11 +101,29 @@ jobs:
           path: dist/*.apk
           retention-days: 7
 
+      # Сверяем подписи обоих APK с сертификатом, которому доверяют установленные версии.
+      - name: Verify release APKs
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          expected=$(awk '/^AllowedAPKSigningKeys:/ {print $2}' docs/publishing/com.sonnik.topower.yml)
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          code=$(grep '^appVersionCode=' gradle.properties | cut -d= -f2)
+          [[ "$code" =~ ^[0-9]+$ ]]
+          for apk in "dist/SonnikToPower-$APP_VERSION.apk" "dist/SonnikToPower-fdroid-$APP_VERSION.apk"; do
+            certs=$("$signer" verify --print-certs "$apk")
+            grep -Fx "Signer #1 certificate SHA-256 digest: $expected" <<< "$certs"
+            info=$("$(dirname "$signer")/aapt2" dump badging "$apk")
+            grep -F "package: name='com.sonnik.topower' versionCode='$code' versionName='$APP_VERSION'" <<< "$info"
+          done
+
       - name: Publish release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION }}
+          target_commitish: ${{ github.sha }}
           name: SonnikToPower ${{ env.APP_VERSION }}
           body_path: release-notes.md
           files: dist/*.apk

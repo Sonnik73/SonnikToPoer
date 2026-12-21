@@ -6,6 +6,10 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sonnik.topower.data.AppDatabase
+import com.sonnik.topower.data.BackupCodec
+import com.sonnik.topower.data.BackupFile
+import com.sonnik.topower.data.InvalidBackupException
+import com.sonnik.topower.data.MeasurementEntity
 import com.sonnik.topower.data.ExerciseEntity
 import com.sonnik.topower.data.Repository
 import com.sonnik.topower.ecosystem.EcosystemChanges
@@ -47,6 +51,7 @@ class FileBackupTest {
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         repo = Repository(db, CoroutineScope(Dispatchers.Unconfined))
+        io.files[uri] = byteArrayOf() // Только что созданный документ
     }
 
     @After fun tearDown() = db.close()
@@ -98,13 +103,55 @@ class FileBackupTest {
 
         db.dao().clearExercises()
         val fresh = FileBackup(context, repo, io)
-        val found = fresh.readBackup(uri)!!
-        fresh.restore(found)
+        val found = fresh.readBackup(uri)
+        assertTrue(db.dao().allExercises().isEmpty())
+        repo.importBackup(found)
         assertEquals(listOf("С прежнего телефона"), db.dao().allExercises().map { it.name })
+    }
 
-        io.files[uri] = "not json".toByteArray()
-        assertNull(fresh.readBackup(uri))
-        assertNull(fresh.readBackup(Uri.parse("content://x/missing")))
+    @Test fun unreadableAndIncompatibleFilesAreNeverOverwritten() = runBlocking {
+        val backup = FileBackup(context, repo, io)
+        val newer = BackupCodec.encode(BackupFile(formatVersion = 999))
+        for (contents in listOf("not json", "{}", newer)) {
+            io.files[uri] = contents.toByteArray()
+            assertTrue(runCatching { backup.readBackup(uri) }.exceptionOrNull() is InvalidBackupException)
+            assertFalse(backup.state.value.enabled)
+            // Даже если документ уже был подключён, запись должна остановиться.
+            backup.attach(uri)
+            assertFalse(backup.write(force = true))
+            assertEquals(contents, text())
+            backup.detach()
+        }
+        io.files.remove(uri)
+        assertTrue(runCatching { backup.readBackup(uri) }.isFailure)
+        backup.attach(uri)
+        assertFalse(backup.write(force = true))
+        assertEquals(0, io.writes)
+    }
+
+    @Test fun emptyFileIsWritableOnlyOnCreation() = runBlocking {
+        val backup = FileBackup(context, repo, io)
+        assertTrue(runCatching { backup.readBackup(uri) }.exceptionOrNull() is InvalidBackupException)
+        backup.attach(uri)
+        assertTrue(backup.write(force = true))
+        io.files[uri] = byteArrayOf() // Провайдер вернул пустой документ при следующем чтении.
+        val restarted = FileBackup(context, repo, io)
+        assertFalse(restarted.write(force = true))
+        assertEquals(1, io.writes)
+        assertTrue(text().isEmpty())
+    }
+
+    @Test fun backupWithMeasurementsOnlyIsOfferedForRestore() = runBlocking {
+        val backup = FileBackup(context, repo, io)
+        val only = MeasurementEntity(takenAt = 10, part = "CHEST", valueCm = 91.0)
+        io.files[uri] = BackupCodec.encode(BackupFile(measurements = listOf(only))).toByteArray()
+        val found = backup.readBackup(uri)
+        assertEquals(listOf(only), found.measurements)
+        repo.importBackup(found)
+        backup.attach(uri, restored = true)
+        assertTrue(backup.write())
+        assertEquals(0, io.writes)
+        assertEquals(listOf(only), db.dao().allMeasurements())
     }
 
     @Test fun detachForgetsFile() {

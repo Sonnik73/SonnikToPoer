@@ -3,7 +3,11 @@ package com.sonnik.topower.backup
 import android.content.Context
 import com.sonnik.topower.R
 import com.sonnik.topower.Flavor
+import com.sonnik.topower.data.BackupCodec
+import com.sonnik.topower.data.BackupFile
 import com.sonnik.topower.data.Repository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.sonnik.topower.ecosystem.EcosystemChanges
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -81,10 +85,10 @@ class DriveBackup(
     /** Копии на Диске, от новой к старой. */
     suspend fun list(): List<RemoteBackup> = storeFactory().list()
 
-    /** Заменяет все данные содержимым копии [backup]. */
-    suspend fun restore(backup: RemoteBackup) {
-        val store = storeFactory()
-        repository.importBackup(store.download(backup))
+    /** Скачиваем один раз. До подтверждения на телефоне ничего не меняется. */
+    suspend fun readBackup(backup: RemoteBackup): BackupFile {
+        val text = storeFactory().download(backup)
+        return withContext(Dispatchers.Default) { BackupCodec.decode(text) }
     }
 
     private suspend fun guarded(block: suspend () -> Unit): Boolean = lock.withLock {
