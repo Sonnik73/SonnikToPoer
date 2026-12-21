@@ -354,6 +354,33 @@ class ScreenshotTest {
         assertTrue(app.restTimer.state.value == null)
     }
 
+    @Test fun trainingCalendar() = shoot("56-training-calendar") {
+        tab("History")
+        waitText("Подтягивания", substring = true)
+        compose.onAllNodesWithContentDescription("Календарь тренировок")[0].performClick()
+        waitText("активных дней", substring = true)
+        compose.onAllNodesWithContentDescription("Предыдущий месяц")[0].performClick()
+        waitText("К текущему месяцу")
+        compose.onNodeWithText("К текущему месяцу").performClick()
+        val button = "Задать цель · Тренировки в месяц"
+        waitText(button)
+        compose.onNodeWithText(button).performScrollTo().performClick()
+        waitText("Сейчас ·", substring = true)
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("12")
+        compose.onNodeWithText("Сохранить").performClick()
+        waitText("Изменить цель · Тренировки в месяц")
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        assertEquals(12.0, inBackground { app.repository.dao.allGoals().single().target }, 0.0)
+    }
+
+    @Test fun ninetyDayStats() = shoot("57-ninety-days") {
+        tab("Stats")
+        waitText("Общая статистика")
+        listWith("Общая статистика")
+        click("90 дней", inList = true)
+        waitText("Тренировок в неделю")
+    }
+
     @Test fun history() = shoot("03-history") {
         tab("History")
         waitText("Подтягивания", substring = true)

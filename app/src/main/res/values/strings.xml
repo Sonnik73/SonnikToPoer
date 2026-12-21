@@ -174,8 +174,8 @@
 
     <!-- Settings -->
     <string name="backup_title">Backup</string>
-    <string name="backup_description">Backups include workouts, measurements and watch data. Only .stp files have password protection. JSON and automatic backups are unencrypted.</string>
-    <string name="import_confirm_text">Backup from %1$s\nWorkouts — %2$d, measurements — %3$d.\n\nOn this phone\nWorkouts — %4$d, measurements — %5$d.\n\nThe backup will replace the current data. This phone keeps one local copy so you can undo the most recent restore.</string>
+    <string name="backup_description">Backups include workouts, goals, measurements and watch data. Only .stp files have password protection. JSON and automatic backups are unencrypted.</string>
+    <string name="import_confirm_text">Backup from %1$s\nWorkouts — %2$d, measurements — %3$d, goals — %6$d.\n\nOn this phone\nWorkouts — %4$d, measurements — %5$d, goals — %7$d.\n\nThe backup will replace the current data. This phone keeps one local copy so you can undo the most recent restore.</string>
     <string name="backup_invalid">The file is damaged or unsupported. Choose another SonnikToPower backup or create a new file.</string>
     <string name="backup_unreadable">Could not read the backup. Check file access and try again.</string>
     <string name="backup_checking">Checking backup…</string>
@@ -870,4 +870,29 @@
     <string name="chart_next">Next value</string>
     <string name="chart_description">Data chart</string>
     <string name="chart_value">%1$d of %2$d. %3$s</string>
+    <string name="period_ninety">90 days</string>
+    <string name="calendar_toggle">Workout calendar</string>
+    <string name="calendar_list">All history</string>
+    <string name="month_previous">Previous month</string>
+    <string name="month_next">Next month</string>
+    <string name="calendar_day">%1$s. Workouts that day — %2$d</string>
+    <string name="month_total">%1$d workouts · %2$d active days</string>
+    <string name="month_comparison">From the 1st through %1$s you logged %2$d. Monthly change · %3$s</string>
+    <string name="month_show_all">Show full month</string>
+    <string name="month_today">Return to this month</string>
+    <string name="goal_month">Workouts per month</string>
+    <string name="goal_set">Set goal · %1$s</string>
+    <string name="goal_edit">Edit goal · %1$s</string>
+    <string name="goal_target">Target</string>
+    <string name="goal_current">Current · %1$s</string>
+    <string name="goal_progress">%1$s · current %2$s · goal %3$s</string>
+    <string name="goal_done">Goal reached! %1$s · current %2$s · goal %3$s</string>
+    <string name="goal_baseline">Start · %1$s</string>
+    <string name="goal_exercise_hint">Enter a value above the last result. Progress uses your latest completed workout.</string>
+    <string name="goal_body_hint">Enter a positive value above or below the current one. Editing a goal resets the starting value.</string>
+    <string name="goal_month_hint">Enter a workout count. The counter resets at the start of each month.</string>
+    <string name="goal_delete">Remove goal</string>
+    <string name="goal_seconds">Time, seconds</string>
+    <string name="measure_goals">Measurement goals</string>
+    <string name="measure_goals_close">Hide goals</string>
 </resources>

@@ -11,6 +11,24 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface AppDao {
 
+    @Query("SELECT * FROM goals WHERE name = :name")
+    fun observeGoal(name: String): Flow<GoalEntity?>
+
+    @Query("SELECT * FROM goals ORDER BY name")
+    suspend fun allGoals(): List<GoalEntity>
+
+    @Upsert
+    suspend fun upsertGoal(goal: GoalEntity)
+
+    @Insert
+    suspend fun insertGoals(goals: List<GoalEntity>)
+
+    @Query("DELETE FROM goals WHERE name = :name")
+    suspend fun deleteGoal(name: String)
+
+    @Query("DELETE FROM goals")
+    suspend fun clearGoals()
+
     // ---- Упражнения ----
 
     @Query("SELECT * FROM exercises WHERE archived = 0 OR :includeArchived ORDER BY name COLLATE NOCASE")
@@ -365,7 +383,7 @@ interface AppDao {
 
     // ---- Резервная копия ----
 
-    @Query("SELECT (SELECT COUNT(*) FROM workouts) AS workouts, (SELECT COUNT(*) FROM measurements) AS measurements")
+    @Query("SELECT (SELECT COUNT(*) FROM workouts) AS workouts, (SELECT COUNT(*) FROM measurements) AS measurements, (SELECT COUNT(*) FROM goals) AS goals")
     suspend fun backupCounts(): BackupCounts
 
     @Query("SELECT * FROM exercises") suspend fun allExercises(): List<ExerciseEntity>
@@ -439,7 +457,7 @@ private const val EMPTY_DRAFT =
 
 data class WatchCounts(val days: Int, val activities: Int, val curves: Int)
 
-data class BackupCounts(val workouts: Int, val measurements: Int)
+data class BackupCounts(val workouts: Int, val measurements: Int, val goals: Int = 0)
 
 /** Черновики остаются в истории. Завершённое занятие без подходов учитываем по данным часов. */
 private const val COUNTED_WORKOUT =

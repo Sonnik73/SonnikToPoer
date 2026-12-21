@@ -11,10 +11,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import com.sonnik.topower.ui.common.Card
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.sonnik.topower.domain.trainingMonth
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,24 +71,61 @@ fun HistoryScreen(openWorkout: (String) -> Unit) {
         }
     }
 
-    ScreenScaffold(title = stringResource(R.string.nav_history), showSettings = true) { padding ->
-        val list = workouts
+    val historyScroll = rememberLazyListState()
+    val calendarScroll = rememberLazyListState()
+    var calendar by rememberSaveable { mutableStateOf(false) }
+    var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
+    var selected by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    ScreenScaffold(
+        title = stringResource(R.string.nav_history), showSettings = true,
+        actions = {
+            IconButton(onClick = { calendar = !calendar; selected = null }) {
+                if (calendar) Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.calendar_list))
+                else Icon(Icons.Filled.DateRange, stringResource(R.string.calendar_toggle))
+            }
+        },
+    ) { padding ->
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val completed = if (calendar) {
+            val rows by remember { repo.dao.observeCompletedWorkouts() }.collectAsStateWithLifecycle(null)
+            rows ?: return@ScreenScaffold
+        } else emptyList()
+        val data = remember(completed, month, today, zone) { trainingMonth(completed.map { it.startedAt }, month, today, zone) }
+        val list = remember(calendar, workouts, completed, data, selected, zone) {
+            if (!calendar) workouts else {
+                val ids = completed.mapTo(HashSet()) { it.id }
+                workouts?.filter { summary ->
+                    val day = Instant.ofEpochMilli(summary.workout.startedAt).atZone(zone).toLocalDate()
+                    summary.workout.id in ids && day in data.days && (selected == null || selected == day)
+                }
+            }
+        }
         when {
             list == null -> Unit
-            list.isEmpty() -> EmptyState(stringResource(R.string.history_empty), Modifier.padding(padding))
+            list.isEmpty() && !calendar -> EmptyState(stringResource(R.string.history_empty), Modifier.padding(padding))
             else -> LazyColumn(
                 Modifier
                     .fillMaxSize()
                     .padding(padding),
+                state = if (calendar) calendarScroll else historyScroll,
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (calendar) {
+                    item(key = "calendar") {
+                        TrainingCalendar(
+                            data, selected, change = { month = it; selected = null }, select = { selected = it },
+                        )
+                    }
+                    if (list.isEmpty()) item { Text(stringResource(R.string.no_data_in_period)) }
+                }
                 // Заголовки месяцев между карточками: месяц меняется — шапка «Ноябрь 2025».
                 val monthFormat = SimpleDateFormat("LLLL yyyy", Locale.getDefault())
                 var lastMonth: String? = null
                 list.forEach { summary ->
                     val month = monthFormat.format(summary.workout.startedAt).replaceFirstChar { it.uppercase() }
-                    if (month != lastMonth) {
+                    if (!calendar && month != lastMonth) {
                         lastMonth = month
                         item(key = "month-$month") {
                             Text(

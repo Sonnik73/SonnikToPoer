@@ -31,6 +31,7 @@ import com.sonnik.topower.domain.Metric
 import com.sonnik.topower.domain.StatsPeriod
 import com.sonnik.topower.domain.computeExerciseStats
 import com.sonnik.topower.domain.formatNumber
+import com.sonnik.topower.data.GoalEntity
 import com.sonnik.topower.ui.LocalRepository
 import com.sonnik.topower.ui.common.ChartPoint
 import com.sonnik.topower.ui.common.EmptyState
@@ -141,6 +142,14 @@ fun ExerciseStatsScreen(exerciseId: String, onBack: () -> Unit) {
                         LineChart(
                             points = summary.series.map { ChartPoint(it.date, it.value) },
                             formatY = { formatMetric(summary.metric, it) },
+                        )
+                        GoalControl(
+                            key = GoalEntity.exerciseKey(exerciseId, summary.metric),
+                            title = if (summary.metric == Metric.TIME) stringResource(R.string.goal_seconds)
+                                else metricLabel(summary.metric),
+                            current = summary.last.value, exerciseId = exerciseId,
+                            integer = summary.metric == Metric.REPS || summary.metric == Metric.TIME,
+                            format = { formatMetric(summary.metric, it) },
                         )
                     }
                 }

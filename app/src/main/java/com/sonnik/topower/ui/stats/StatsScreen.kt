@@ -38,6 +38,7 @@ import com.sonnik.topower.domain.formatDuration
 import com.sonnik.topower.domain.formatNumber
 import com.sonnik.topower.domain.loadIncrease
 import com.sonnik.topower.domain.weeklyLoad
+import com.sonnik.topower.data.GoalEntity
 import com.sonnik.topower.ui.LocalRepository
 import com.sonnik.topower.ui.common.BarChart
 import com.sonnik.topower.ui.common.ChartPoint
@@ -263,6 +264,10 @@ fun StatsScreen(openExercise: (String) -> Unit) {
                         LineChart(
                             points = periodWeights.map { ChartPoint(it.startedAt, it.bodyWeight) },
                             formatY = { kg(it) },
+                        )
+                        GoalControl(
+                            key = GoalEntity.BODY, title = stringResource(R.string.body_weight_chart),
+                            current = periodWeights.last().bodyWeight, format = { kg(it) },
                         )
                     }
                 }

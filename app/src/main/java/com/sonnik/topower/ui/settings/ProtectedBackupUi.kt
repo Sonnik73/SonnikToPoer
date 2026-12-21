@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
@@ -148,7 +149,7 @@ private fun PasswordDialog(creating: Boolean, dismiss: () -> Unit, run: suspend 
     ) {
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(
-                Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+                Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(

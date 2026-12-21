@@ -113,6 +113,7 @@ internal fun RestoreBackupDialog(
                 Text(stringResource(
                     R.string.import_confirm_text, formatDateTime(backup.exportedAt),
                     backup.workouts.size, backup.measurements.size, current.workouts, current.measurements,
+                    backup.goals.size, current.goals,
                 ))
                 if (onOverwrite != null) {
                     Text(stringResource(R.string.file_backup_restore_hint))

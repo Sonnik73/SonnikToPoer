@@ -26,7 +26,7 @@ Only “Copy report” puts this information on the system clipboard.
 
 1. Before switching phones, export JSON or .stp from Settings. Check the date and entry counts in the
    restore preview on the new phone. CSV is for spreadsheets and cannot restore a log.
-2. JSON includes workouts, equipment, templates, measurements and watch data, including charts.
+2. JSON includes workouts, equipment, templates, goals (from 1.61), measurements and watch data, including charts.
    The Garmin key and token are excluded. Both JSON and CSV are unencrypted. Store them privately.
    The provider you choose in the system file picker may upload the file to the cloud.
 3. Android Auto Backup is disabled from version 1.59. The app also asks Android to exclude its

@@ -166,8 +166,8 @@
     <string name="rename">Переименовать</string>
 
     <string name="backup_title">Резервная копия</string>
-    <string name="backup_description">Резервная копия включает дневник, замеры и показатели часов. Пароль защищает только файл .stp. Обычный JSON и автокопии не зашифрованы.</string>
-    <string name="import_confirm_text">Копия от %1$s\nТренировок — %2$d, замеров — %3$d.\n\nСейчас на телефоне\nТренировок — %4$d, замеров — %5$d.\n\nДанные из копии заменят текущие. На телефоне сохранится одна копия для отмены последнего восстановления.</string>
+    <string name="backup_description">Резервная копия включает дневник, цели, замеры и показатели часов. Пароль защищает только файл .stp. Обычный JSON и автокопии не зашифрованы.</string>
+    <string name="import_confirm_text">Копия от %1$s\nТренировок — %2$d, замеров — %3$d, целей — %6$d.\n\nСейчас на телефоне\nТренировок — %4$d, замеров — %5$d, целей — %7$d.\n\nДанные из копии заменят текущие. На телефоне сохранится одна копия для отмены последнего восстановления.</string>
     <string name="backup_invalid">Файл повреждён или имеет неподдерживаемый формат. Выберите другую копию SonnikToPower или создайте новый файл.</string>
     <string name="backup_unreadable">Не удалось прочитать копию. Проверьте доступ к файлу и попробуйте ещё раз.</string>
     <string name="backup_checking">Проверяем копию…</string>
@@ -861,4 +861,29 @@
     <string name="chart_next">Следующее значение</string>
     <string name="chart_description">График данных</string>
     <string name="chart_value">%1$d из %2$d. %3$s</string>
+    <string name="period_ninety">90 дней</string>
+    <string name="calendar_toggle">Календарь тренировок</string>
+    <string name="calendar_list">Вся история</string>
+    <string name="month_previous">Предыдущий месяц</string>
+    <string name="month_next">Следующий месяц</string>
+    <string name="calendar_day">%1$s. Тренировок за день — %2$d</string>
+    <string name="month_total">Тренировок — %1$d · активных дней — %2$d</string>
+    <string name="month_comparison">С 1-го по %1$s было %2$d. Изменение за месяц · %3$s</string>
+    <string name="month_show_all">Показать весь месяц</string>
+    <string name="month_today">К текущему месяцу</string>
+    <string name="goal_month">Тренировки в месяц</string>
+    <string name="goal_set">Задать цель · %1$s</string>
+    <string name="goal_edit">Изменить цель · %1$s</string>
+    <string name="goal_target">Цель</string>
+    <string name="goal_current">Сейчас · %1$s</string>
+    <string name="goal_progress">%1$s · сейчас %2$s · цель %3$s</string>
+    <string name="goal_done">Цель достигнута! %1$s · сейчас %2$s · цель %3$s</string>
+    <string name="goal_baseline">В начале · %1$s</string>
+    <string name="goal_exercise_hint">Введите число больше последнего результата. Прогресс считается по последней завершённой тренировке.</string>
+    <string name="goal_body_hint">Укажите положительное значение выше или ниже текущего. При изменении цели отсчёт начнётся заново.</string>
+    <string name="goal_month_hint">Укажите число тренировок. Каждый месяц счётчик начинается с нуля.</string>
+    <string name="goal_delete">Удалить цель</string>
+    <string name="goal_seconds">Время, с</string>
+    <string name="measure_goals">Цели по замерам</string>
+    <string name="measure_goals_close">Скрыть цели</string>
 </resources>

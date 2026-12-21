@@ -367,6 +367,7 @@ class Repository(
                 healthDays = dao.allHealthDays(),
                 watchActivities = dao.allWatchActivities(),
                 dayCurves = dao.allDayCurves(),
+                goals = dao.allGoals(),
                 exercisePack = settings?.exercisePack,
             )
         )
@@ -382,6 +383,7 @@ class Repository(
     internal suspend fun importBackup(backup: BackupFile) {
         db.withTransaction {
             val previous = restorePoint?.let { exportBackup() }
+            dao.clearGoals()
             dao.clearSets()
             dao.clearWorkoutExercises()
             dao.clearHrCurves()
@@ -406,6 +408,7 @@ class Repository(
             dao.insertHealthDays(backup.healthDays)
             dao.insertWatchActivities(backup.watchActivities)
             dao.insertDayCurves(backup.dayCurves)
+            dao.insertGoals(backup.goals)
             // Пока транзакция не завершена, ошибка записи откатит замену всех таблиц.
             if (previous != null) restorePoint.save(previous)
         }
@@ -514,5 +517,5 @@ private const val DAY_MS = 86_400_000L
 private val TRAINING_TABLES = arrayOf("workouts", "workout_exercises", "sets", "exercises", "measurements")
 
 private val OTHER_BACKUP_TABLES = arrayOf(
-    "templates", "template_exercises", "equipment", "hr_curves", "health_days", "watch_activities", "day_curves",
+    "templates", "template_exercises", "equipment", "hr_curves", "health_days", "watch_activities", "day_curves", "goals",
 )

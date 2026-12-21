@@ -46,6 +46,8 @@ import com.sonnik.topower.data.MeasurementPart
 import com.sonnik.topower.domain.formatNumber
 import com.sonnik.topower.domain.isValidNumber
 import com.sonnik.topower.domain.parseDecimal
+import com.sonnik.topower.data.GoalEntity
+import com.sonnik.topower.ui.stats.GoalControl
 import com.sonnik.topower.ui.LocalRepository
 import com.sonnik.topower.ui.common.ChartPoint
 import com.sonnik.topower.ui.common.LineChart
@@ -127,6 +129,7 @@ fun MeasurementsCard(modifier: Modifier = Modifier) {
     val items by remember { repo.dao.observeMeasurements() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val latest = remember(items) { latestMeasurements(items) }
     val first = remember(items) { firstMeasurements(items) }
+    var showGoals by rememberSaveable { mutableStateOf(false) }
     var measuring by rememberSaveable { mutableStateOf(false) }
     var history by rememberSaveable { mutableStateOf(false) }
     // «Было / стало» — когда замеров хотя бы два по дате.
@@ -181,6 +184,17 @@ fun MeasurementsCard(modifier: Modifier = Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { measuring = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.measure_now)) }
             OutlinedButton(onClick = { history = true }, enabled = items.isNotEmpty()) { Text(stringResource(R.string.measure_history)) }
+        }
+        if (latest.isNotEmpty()) {
+            OutlinedButton(onClick = { showGoals = !showGoals }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(if (showGoals) R.string.measure_goals_close else R.string.measure_goals))
+            }
+            if (showGoals) latest.forEach { (part, entry) ->
+                GoalControl(
+                    key = GoalEntity.measurementKey(part), title = stringResource(partNameRes(part)),
+                    current = entry.valueCm, format = { stringResource(R.string.measure_cm, formatNumber(it)) },
+                )
+            }
         }
     }
 

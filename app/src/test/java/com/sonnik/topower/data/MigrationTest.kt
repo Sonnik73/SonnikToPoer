@@ -42,6 +42,26 @@ class MigrationTest {
         return db
     }
 
+    @Test fun migrate10To11PreservesDiaryAndAddsGoals() {
+        createDatabase(10).use {
+            it.execSQL("INSERT INTO workouts (id, startedAt, finishedAt, note, updatedAt) VALUES ('w1', 1, 2, 'old', 2)")
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(*MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            runBlocking {
+                val dao = db.dao()
+                assertEquals("old", dao.allWorkouts().single().note)
+                assertTrue(dao.allGoals().isEmpty())
+                val goal = GoalEntity(GoalEntity.MONTH, 0.0, 10.0)
+                dao.upsertGoal(goal)
+                assertEquals(goal, dao.allGoals().single())
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     @Test
     fun migrate8To9AddsGarminData() {
         createDatabase(8).apply {

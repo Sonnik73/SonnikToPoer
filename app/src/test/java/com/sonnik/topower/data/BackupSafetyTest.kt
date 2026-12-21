@@ -85,6 +85,8 @@ class BackupSafetyTest {
     @Test fun restoreOldFormatAndUndoEvenAfterRestart() = runBlocking {
         val id = repo.startWorkout(null)
         repo.saveMeasurements(mapOf(MeasurementPart.WAIST to 80.0), 123)
+        val goal = GoalEntity(GoalEntity.MONTH, 0.0, 8.0)
+        db.dao().upsertGoal(goal)
         val old = """{"app":"SonnikToPower","formatVersion":1,"exportedAt":1000,
             "exercises":[{"id":"a","name":"Приседания"}],"workouts":[],"workoutExercises":[],
             "sets":[],"templates":[],"templateExercises":[]}"""
@@ -97,7 +99,8 @@ class BackupSafetyTest {
         assertEquals(1, previous.measurements.size)
         repo.importBackup(previous)
         assertEquals(id, db.dao().allWorkouts().single().id)
-        assertEquals(BackupCounts(1, 1), db.dao().backupCounts())
+        assertEquals(BackupCounts(1, 1, 1), db.dao().backupCounts())
+        assertEquals(goal, db.dao().allGoals().single())
         assertEquals("Приседания", point.read().exercises.single().name)
         point.delete()
         assertFalse(point.available.value)

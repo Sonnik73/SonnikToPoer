@@ -31,6 +31,7 @@ data class BackupFile(
     /** С 1.53: все активности часов и кривые за день — пульс по минутам и Body Battery. */
     val watchActivities: List<WatchActivityEntity> = emptyList(),
     val dayCurves: List<DayCurveEntity> = emptyList(),
+    val goals: List<GoalEntity> = emptyList(),
 )
 
 class InvalidBackupException(message: String) : Exception(message)
@@ -68,6 +69,8 @@ object BackupCodec {
         templateExercises.keys { it.id }
         equipment.keys { it.id }
         measurements.keys { it.id }
+        goals.keys { it.name }
+        require(goals.all { it.isValid() && (it.exerciseId == null || it.exerciseId in exerciseIds) })
         hrCurves.keys { it.workoutId }
         healthDays.keys { it.date }
         watchActivities.keys { it.id }

@@ -33,6 +33,40 @@ class WorkoutDataTest {
 
     @After fun tearDown() = db.close()
 
+    @Test fun goalsTravelWithBackupAndDeleteWithExercise() = runBlocking {
+        val exercise = ExerciseEntity(name = "Жим")
+        val key = GoalEntity.exerciseKey(exercise.id, com.sonnik.topower.domain.Metric.WEIGHT)
+        val goal = GoalEntity(key, 70.0, 80.0, exercise.id)
+        val dao = db.dao()
+        repo.saveExercise(exercise)
+        dao.upsertGoal(goal)
+        val json = repo.exportBackup()
+        dao.deleteExercise(exercise.id)
+        assertTrue(dao.allGoals().isEmpty())
+        repo.importBackup(json)
+        assertEquals(goal, dao.observeGoal(key).first())
+        val broken = BackupFile(goals = listOf(goal))
+        assertTrue(runCatching { repo.importBackup(BackupCodec.encode(broken)) }.exceptionOrNull() is InvalidBackupException)
+        assertEquals(goal, dao.allGoals().single())
+        repo.importBackup(BackupCodec.encode(BackupFile()))
+        assertTrue(dao.allGoals().isEmpty())
+    }
+
+    @Test fun goalsTrackIncreaseAndDecrease() {
+        val body = GoalEntity(GoalEntity.BODY, 80.0, 74.0)
+        assertTrue(body.isValid())
+        assertEquals(0.5f, body.progress(77.0))
+        assertEquals(0f, body.progress(81.0))
+        assertTrue(body.achieved(73.0))
+        val month = GoalEntity(GoalEntity.MONTH, 0.0, 6.0)
+        assertEquals(1f, month.progress(7.0))
+        assertTrue(month.achieved(6.0))
+        assertTrue(!month.copy(target = 2.5).isValid())
+        assertTrue(!body.copy(target = Double.NaN).isValid())
+        assertTrue(!body.copy(target = 80.0).isValid())
+        assertTrue(!body.copy(name = "other").isValid())
+    }
+
     /** Каждое поле пишется отдельно: заметка, вес, часы и завершение не затирают друг друга. */
     @Test fun workoutFieldsDoNotOverwriteEachOther() = runBlocking {
         val id = repo.startWorkout(null)

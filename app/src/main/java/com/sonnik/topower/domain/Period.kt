@@ -7,7 +7,7 @@ import java.time.temporal.ChronoUnit
 
 /** Период статистики; [days] == null — за всё время. */
 enum class StatsPeriod(val days: Long?) {
-    WEEK(7), MONTH(30), YEAR(365), ALL(null);
+    WEEK(7), MONTH(30), NINETY(90), YEAR(365), ALL(null);
 
     /** Начало периода (полночь первого дня) или null для «всё время». */
     fun start(today: LocalDate, zone: ZoneId): Long? =
@@ -32,11 +32,13 @@ fun activityBuckets(
     today: LocalDate,
     zone: ZoneId,
 ): Pair<BucketUnit, List<CountBucket>> {
+    val firstDay = period.days?.let { today.minusDays(it - 1) }
     val days = workoutDates.map { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+        .filter { it <= today && (firstDay == null || it >= firstDay) }
     val first = days.minOrNull() ?: today
     val unit = when (period) {
         StatsPeriod.WEEK -> BucketUnit.DAY
-        StatsPeriod.MONTH -> BucketUnit.WEEK
+        StatsPeriod.MONTH, StatsPeriod.NINETY -> BucketUnit.WEEK
         StatsPeriod.YEAR -> BucketUnit.MONTH
         StatsPeriod.ALL ->
             if (ChronoUnit.WEEKS.between(weekStart(first), weekStart(today)) < WEEKLY_LIMIT) BucketUnit.WEEK else BucketUnit.MONTH

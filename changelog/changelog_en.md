@@ -1,5 +1,10 @@
 # What's new in SonnikToPower
 
+## 1.61
+- Open the calendar in History to select a day and compare the current month with the same portion of last month
+- Set goals for monthly workouts, exercise results, body weight and measurements. Your backups now include goals
+- View overall statistics and exercise charts for the past 90 days
+
 ## 1.60
 - Enable app lock in Settings. Android checks your device credentials or supported biometrics
 - Save a password-protected backup as a .stp file. Lost passwords cannot be recovered. Plain JSON and automatic backups remain unencrypted
