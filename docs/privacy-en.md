@@ -23,6 +23,9 @@ log. Widgets and notifications can show workout and health information.
 5. The app keeps one local copy of the previous log for undoing a restore. You can delete this
    copy in the backup settings. Clear app storage in Android or uninstall to remove the entire
    local log and preferences. Exported files and copies already shared with others remain.
+6. Before overwriting a linked file, the app keeps one previous copy locally. Restore or
+   delete it in Settings. If the file changed elsewhere or was linked before 1.59, select
+   it again to review the contents or create a new file.
 
 ## Watch data
 

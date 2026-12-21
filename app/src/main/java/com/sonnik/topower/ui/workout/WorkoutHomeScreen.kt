@@ -46,6 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonnik.topower.R
+import com.sonnik.topower.SonnikApp
+import com.sonnik.topower.ui.common.LocalOpenSettings
 import com.sonnik.topower.data.TemplateSummary
 import com.sonnik.topower.domain.Muscle
 import com.sonnik.topower.domain.MuscleStatus
@@ -88,6 +90,10 @@ fun WorkoutHomeScreen(
     var discardId by rememberSaveable { mutableStateOf<String?>(null) }
     var newTemplateDialog by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val app = context.applicationContext as SonnikApp
+    val file by app.fileBackup.state.collectAsStateWithLifecycle()
+    val drive by app.driveBackup.state.collectAsStateWithLifecycle()
+    val openSettings = LocalOpenSettings.current
     val names = Muscle.entries.associateWith { muscleName(it) }
     val generatedName = stringResource(R.string.generated_template_name)
     val nothingMsg = stringResource(R.string.generate_template_nothing)
@@ -146,6 +152,13 @@ fun WorkoutHomeScreen(
                     onPlan = { showStarter = true },
                     onRestore = pickBackup,
                 )
+            }
+            if (file.needsAttention || (drive.connected && drive.lastError != null)) {
+                item("backup-warning") {
+                    OutlinedButton(onClick = openSettings, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.backup_attention), color = MaterialTheme.colorScheme.error)
+                    }
+                }
             }
             items(active.drop(1), key = { "active-" + it.id }) { workout ->
                 OtherWorkout(workout, onContinue = { openWorkout(workout.id) }, onDiscard = { discardId = workout.id })

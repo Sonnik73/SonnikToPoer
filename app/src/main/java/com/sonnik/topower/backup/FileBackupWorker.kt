@@ -37,8 +37,8 @@ class FileBackupWorker(context: Context, params: WorkerParameters) : CoroutineWo
         }
 
         /** Подключает файл и сразу пишет в него копию (если [writeNow]). */
-        fun attach(context: Context, uri: Uri, writeNow: Boolean = true) {
-            (context.applicationContext as SonnikApp).fileBackup.attach(uri, restored = !writeNow)
+        fun attach(context: Context, uri: Uri, writeNow: Boolean = true, approved: String? = null) {
+            (context.applicationContext as SonnikApp).fileBackup.attach(uri, restored = !writeNow, approved = approved)
             schedule(context)
             if (writeNow) requestSoon(context, delaySeconds = 0)
         }

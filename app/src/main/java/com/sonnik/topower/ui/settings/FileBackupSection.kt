@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonnik.topower.R
 import com.sonnik.topower.SonnikApp
 import com.sonnik.topower.backup.FileBackupWorker
+import com.sonnik.topower.ui.common.ConfirmDialog
 import com.sonnik.topower.ui.common.formatDateTime
 import kotlinx.coroutines.launch
 
@@ -41,6 +42,9 @@ fun ColumnScope.FileBackupSection() {
     val fileBackup = (context.applicationContext as SonnikApp).fileBackup
     val state by fileBackup.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val available by fileBackup.previous.available.collectAsStateWithLifecycle()
+    var recover by remember { mutableStateOf(false) }
+    var forget by remember { mutableStateOf(false) }
     var pendingFile by remember { mutableStateOf<Uri?>(null) }
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
@@ -77,11 +81,12 @@ fun ColumnScope.FileBackupSection() {
         Text(
             when {
                 state.error != null -> stringResource(R.string.drive_error, state.error!!)
+                state.fingerprint == null -> stringResource(R.string.file_backup_conflict)
                 state.lastAt == 0L -> stringResource(R.string.file_backup_connected, name)
                 else -> stringResource(R.string.file_backup_last, name, formatDateTime(state.lastAt))
             },
             style = MaterialTheme.typography.bodyMedium,
-            color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            color = if (state.needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         )
         Text(
             stringResource(R.string.file_backup_auto_hint),
@@ -92,21 +97,51 @@ fun ColumnScope.FileBackupSection() {
             onClick = { scope.launch { if (fileBackup.write(force = true)) toast(savedText) } },
             modifier = Modifier.fillMaxWidth(),
         ) { Text(stringResource(R.string.file_backup_save_now)) }
-        if (state.error != null) {
+        if (state.needsAttention) {
             OutlinedButton(onClick = { open.launch(JSON_TYPES) }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.file_backup_pick_again))
+            }
+            OutlinedButton(onClick = { create.launch(FILE_NAME) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.file_backup_create))
             }
         }
         TextButton(onClick = { FileBackupWorker.detach(context) }) { Text(stringResource(R.string.file_backup_detach)) }
     }
 
+    if (available) {
+        OutlinedButton(onClick = { recover = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.file_backup_recover))
+        }
+        TextButton(onClick = { forget = true }) { Text(stringResource(R.string.file_backup_forget)) }
+    }
+    if (recover) {
+        RestoreBackupDialog(load = { fileBackup.previous.read() }, onDismiss = { recover = false })
+    }
+    if (forget) {
+        ConfirmDialog(
+            title = stringResource(R.string.file_backup_forget),
+            text = stringResource(R.string.file_backup_forget_hint),
+            onConfirm = {
+                scope.launch {
+                    try {
+                        fileBackup.previous.delete()
+                    } catch (e: java.io.IOException) {
+                        toast(context.getString(R.string.file_backup_delete_failed))
+                    }
+                }
+            },
+            onDismiss = { forget = false },
+        )
+    }
+
     pendingFile?.let { uri ->
+        var approved by remember(uri) { mutableStateOf<String?>(null) }
         RestoreBackupDialog(
-            load = { fileBackup.readBackup(uri) },
+            load = { fileBackup.preview(uri).let { (data, hash) -> approved = hash; data } },
             onDismiss = { pendingFile = null },
-            onRestored = { FileBackupWorker.attach(context, uri, writeNow = false) },
+            onRestored = { FileBackupWorker.attach(context, uri, writeNow = false, approved = approved) },
             onOverwrite = {
-                FileBackupWorker.attach(context, uri)
+                FileBackupWorker.attach(context, uri, approved = approved)
                 toast(attachedText)
             },
         )

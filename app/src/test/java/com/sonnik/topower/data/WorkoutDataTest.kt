@@ -186,6 +186,20 @@ class WorkoutDataTest {
         assertEquals(0, dao.discardEmptyWorkout(weight))
     }
 
+    @Test fun exerciseStatsFollowCompletionAndResume() = runBlocking {
+        val id = workoutWithSets(warmups = 0, working = 2)
+        val dao = db.dao()
+        val exercise = dao.getWorkoutExercises(id).single().exerciseId
+        val stats = dao.observeSetsForExercise(exercise)
+        assertTrue(stats.first().isEmpty())
+        assertEquals(2, dao.setsForExercise(exercise).size) // Живые подсказки работают в тренировке.
+        repo.finishWorkout(id)
+        assertEquals(dao.observeCompletedSets().first().map { it.set.id }.toSet(), stats.first().map { it.set.id }.toSet())
+        assertEquals(2, stats.first().size)
+        repo.resumeWorkout(id)
+        assertTrue(stats.first().isEmpty())
+    }
+
     @Test fun onlyCompletedSessionsWithSetsOrWatchDataCount() = runBlocking {
         val dao = db.dao()
         val empty = repo.startWorkout(null)

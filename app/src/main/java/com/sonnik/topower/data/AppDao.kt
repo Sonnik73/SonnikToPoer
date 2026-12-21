@@ -155,7 +155,7 @@ interface AppDao {
     suspend fun deleteSet(set: SetEntity)
 
     @Query(
-        SETS_WITH_CONTEXT + " WHERE e.id = :exerciseId ORDER BY w.startedAt, we.position, s.position"
+        SETS_WITH_CONTEXT + " WHERE e.id = :exerciseId AND w.finishedAt IS NOT NULL ORDER BY w.startedAt, we.position, s.position"
     )
     fun observeSetsForExercise(exerciseId: String): Flow<List<SetWithContext>>
 

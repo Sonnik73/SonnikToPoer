@@ -832,4 +832,11 @@
     <string name="watch_erasing">Удаляем данные часов…</string>
     <string name="watch_erased">Данные часов очищены в дневнике</string>
     <string name="watch_erase_failed">Не удалось завершить удаление. Проверьте подключение Garmin и повторите попытку.</string>
+    <string name="file_backup_conflict">Автозапись приостановлена. Файл изменился или был подключён в старой версии. Выберите его заново и сравните записи либо создайте новый файл.</string>
+    <string name="file_backup_write_failed">Не удалось подтвердить запись. Проверьте свободное место и доступ к файлу.</string>
+    <string name="file_backup_recover">Посмотреть предыдущую автокопию</string>
+    <string name="file_backup_forget">Удалить предыдущую автокопию с телефона</string>
+    <string name="file_backup_forget_hint">Внешний файл и дневник останутся. При следующей перезаписи приложение сохранит новую локальную копию.</string>
+    <string name="file_backup_delete_failed">Не удалось удалить локальную копию</string>
+    <string name="backup_attention">Автокопия не обновлена. Открыть настройки</string>
 </resources>

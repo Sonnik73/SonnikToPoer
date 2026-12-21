@@ -841,4 +841,11 @@
     <string name="watch_erasing">Erasing watch data…</string>
     <string name="watch_erased">Watch data cleared from the log</string>
     <string name="watch_erase_failed">Could not finish erasing data. Check your Garmin connection and try again.</string>
+    <string name="file_backup_conflict">Autosave paused. The file changed or was linked in an older version. Pick it again to review its contents or create a new file.</string>
+    <string name="file_backup_write_failed">Could not verify the backup. Check free space and file access.</string>
+    <string name="file_backup_recover">Review previous automatic backup</string>
+    <string name="file_backup_forget">Delete previous backup from this phone</string>
+    <string name="file_backup_forget_hint">The external file and your log will stay. The next overwrite will save a new local copy.</string>
+    <string name="file_backup_delete_failed">Could not delete the local copy</string>
+    <string name="backup_attention">Backup needs attention. Open settings</string>
 </resources>
