@@ -18,7 +18,10 @@ import com.sonnik.topower.data.batteryAt
 import com.sonnik.topower.data.isEmpty
 import com.sonnik.topower.data.toSeries
 import com.sonnik.topower.fit.fitFileWithHeartRate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -364,6 +367,74 @@ class GarminSyncTest {
     }
 
     /** Максимум пульса берётся из зон Garmin, пока пользователь не задаст свой. */
+    @Test fun erasePreservesTheDiaryAndSharedFieldsByDefault() = runBlocking {
+        val id = workout(-70, -10, manualWatch = true)
+        val dao = db.dao()
+        repo.setWorkoutNote(id, "Keep")
+        repo.setWorkoutBodyWeight(id, 74.0)
+        api.activities += activity(-72, 65)
+        api.days += day(today, steps = 1234)
+        api.files[12345678901L] = fitFileWithHeartRate(now - 72 * min, (0 until 90).map { 90 + it })
+        assertTrue(sync.connect("test", now))
+        val before = dao.getWorkout(id)!!
+        val sets = dao.allSets()
+        assertTrue(dao.allHrCurves().isNotEmpty())
+        assertTrue(dao.allHealthDays().isNotEmpty())
+        assertTrue(dao.allWatchActivities().isNotEmpty())
+        prefs.edit().putString("failed_curves", "123").putLong("rate_advisory_until", now + min).apply()
+        secrets.put(GarminAuth.KEY_TOKEN, "test token")
+
+        sync.eraseWatchData(includeSummaries = false)
+
+        val after = dao.getWorkout(id)!!
+        assertEquals(before.copy(garminActivityId = null, hrZones = null, updatedAt = after.updatedAt), after)
+        assertEquals(sets, dao.allSets())
+        assertTrue(dao.allHrCurves().isEmpty())
+        assertTrue(dao.allWatchActivities().isEmpty())
+        assertTrue(dao.allHealthDays().isEmpty())
+        assertEquals(190, settings.maxHeartRate.value)
+        assertTrue(secrets.values.isEmpty())
+        assertEquals(1, cancelled)
+        val restarted = newSync()
+        assertFalse(restarted.state.value.connected)
+        assertEquals(0L, restarted.state.value.lastSyncAt)
+        assertEquals(GarminCounts(), restarted.state.value.counts)
+        assertFalse(prefs.contains("failed_curves"))
+        assertEquals(now + min, prefs.getLong("rate_advisory_until", 0))
+        assertFalse(restarted.syncNow(now + 2 * min, manual = true))
+
+        restarted.eraseWatchData(includeSummaries = true)
+        val cleared = dao.getWorkout(id)!!
+        assertFalse(cleared.hasWatchData)
+        assertNull(settings.maxHeartRate.value)
+        assertEquals("Keep", cleared.note)
+        assertEquals(74.0, cleared.bodyWeight)
+        assertEquals(before.finishedAt, cleared.finishedAt)
+        assertEquals(sets, dao.allSets())
+    }
+
+    @Test fun eraseWaitsForAnInFlightImport() = runBlocking {
+        val received = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val slow = newSync(object : GarminApi by api {
+            override suspend fun daily(from: LocalDate, to: LocalDate): List<HealthDayEntity> {
+                received.complete(Unit)
+                resume.await()
+                return listOf(day(to, steps = 5000))
+            }
+        })
+        val connect = async { slow.connect("test", now) }
+        kotlinx.coroutines.withTimeout(5000) { received.await() }
+        val erase = async(start = CoroutineStart.UNDISPATCHED) { slow.eraseWatchData(false) }
+        assertFalse(erase.isCompleted)
+        resume.complete(Unit)
+        assertTrue(connect.await())
+        erase.await()
+        assertFalse(slow.state.value.connected)
+        assertTrue(db.dao().allHealthDays().isEmpty())
+        assertTrue(secrets.values.isEmpty())
+    }
+
     @Test fun ownMaxHeartRateIsKept() = runBlocking {
         assertTrue(sync.connect("my-key", now))
         assertEquals(190, settings.maxHeartRate.value)

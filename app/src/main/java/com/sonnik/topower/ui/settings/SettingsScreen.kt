@@ -123,6 +123,7 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
             TrainingSettings()
             ReminderSettingsCard()
             WidgetSettings()
+            PrivacySettings(app)
             SectionCard {
                 Text(stringResource(R.string.backup_title), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.backup_description), style = MaterialTheme.typography.bodyMedium)

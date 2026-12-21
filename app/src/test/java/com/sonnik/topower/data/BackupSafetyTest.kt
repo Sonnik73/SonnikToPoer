@@ -36,6 +36,30 @@ class BackupSafetyTest {
         file.delete()
     }
 
+    @Test fun failedWatchErasureRollsBackAndDoesNotReplaceUndo() = runBlocking {
+        repo.startWorkout(null)
+        repo.importBackup(BackupCodec.encode(BackupFile()))
+        val undo = point.read()
+        val id = repo.startWorkout(null)
+        repo.setWorkoutNote(id, "Keep")
+        repo.saveHealthDays(listOf(HealthDayEntity("2026-01-03", steps = 800)))
+        repo.saveWatchActivities(listOf(WatchActivityEntity(123, 12345, "running")))
+        val before = BackupCodec.decode(repo.exportBackup())
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER stop_delete BEFORE DELETE ON watch_activities BEGIN SELECT RAISE(ABORT, 'test'); END",
+        )
+        assertTrue(runCatching { repo.eraseWatchData(true) }.isFailure)
+        val after = BackupCodec.decode(repo.exportBackup())
+        assertEquals(before.copy(exportedAt = after.exportedAt), after)
+        db.openHelper.writableDatabase.execSQL("DROP TRIGGER stop_delete")
+        repo.eraseWatchData(true)
+        val exported = BackupCodec.decode(repo.exportBackup())
+        assertTrue(exported.healthDays.isEmpty())
+        assertTrue(exported.watchActivities.isEmpty())
+        assertEquals("Keep", exported.workouts.single().note)
+        assertEquals(undo, point.read())
+    }
+
     @Test fun invalidInputNeverReplacesTheDiaryOrTheUndoCopy() = runBlocking {
         val previousId = repo.startWorkout(null)
         repo.importBackup(BackupCodec.encode(BackupFile()))

@@ -401,6 +401,20 @@ interface AppDao {
     @Query("DELETE FROM exercises") suspend fun clearExercises()
     @Query("DELETE FROM equipment") suspend fun clearEquipment()
     @Query("DELETE FROM measurements") suspend fun clearMeasurements()
+    @Query("""SELECT (SELECT COUNT(*) FROM health_days) AS days,
+        (SELECT COUNT(*) FROM watch_activities) AS activities,
+        (SELECT COUNT(*) FROM hr_curves) + (SELECT COUNT(*) FROM day_curves) AS curves""")
+    fun observeWatchCounts(): Flow<WatchCounts>
+
+    @Query("""UPDATE workouts SET garminActivityId = NULL, hrZones = NULL, updatedAt = :now
+        WHERE garminActivityId IS NOT NULL OR hrZones IS NOT NULL""")
+    suspend fun unlinkWatchActivities(now: Long)
+
+    @Query("""UPDATE workouts SET maxHeartRate = NULL, avgHeartRate = NULL, watchDurationSec = NULL,
+        calories = NULL, updatedAt = :now WHERE maxHeartRate IS NOT NULL OR avgHeartRate IS NOT NULL
+        OR watchDurationSec IS NOT NULL OR calories IS NOT NULL""")
+    suspend fun clearWatchSummaries(now: Long)
+
     @Query("DELETE FROM hr_curves") suspend fun clearHrCurves()
     @Query("DELETE FROM health_days") suspend fun clearHealthDays()
     @Query("DELETE FROM watch_activities") suspend fun clearWatchActivities()
@@ -422,6 +436,8 @@ private const val EMPTY_DRAFT =
        AND w.maxHeartRate IS NULL AND w.hrZones IS NULL
        AND NOT EXISTS (SELECT 1 FROM workout_exercises we WHERE we.workoutId = w.id)
        AND NOT EXISTS (SELECT 1 FROM hr_curves hc WHERE hc.workoutId = w.id))"""
+
+data class WatchCounts(val days: Int, val activities: Int, val curves: Int)
 
 data class BackupCounts(val workouts: Int, val measurements: Int)
 

@@ -824,4 +824,21 @@
     <string name="measure_before_plain">Before</string>
     <string name="measure_after_plain">Now</string>
     <string name="measure_compare_hint">The figure is schematic: girth changes since the first measurement are exaggerated to be visible</string>
+    <string name="privacy_title">Data and privacy</string>
+    <string name="privacy_transfer">Android Auto Backup is off. Save a file or set up backups before switching phones or uninstalling the app.</string>
+    <string name="privacy_more">Where your data is stored</string>
+    <string name="privacy_counts">Days recorded: %1$d · Activities: %2$d · Charts: %3$d</string>
+    <string name="privacy_local">Your log is stored on the phone. Apps with the same signing certificate and read permission can access workout summaries, body weight, records and muscle load. There are no ads or analytics.</string>
+    <string name="privacy_full">The app checks GitHub for updates. You can turn this off in Settings. Google Drive backups and Garmin sync run only after you connect them.</string>
+    <string name="privacy_offline">This version has no network access. The storage provider you choose may upload a saved file to the cloud.</string>
+    <string name="privacy_copies">JSON and CSV files are unencrypted. Turning off backups leaves saved files in place. Delete them in your storage provider and empty the trash. You can delete the local undo copy in the backup settings.</string>
+    <string name="privacy_watches">Disconnecting Garmin removes the key and token from this phone. Imported data stays until you erase it separately. Revoke the key in Garmin Connect.</string>
+    <string name="watch_erase">Erase watch data</string>
+    <string name="watch_erase_title">Erase watch data from this phone?</string>
+    <string name="watch_erase_scope">The app will disconnect Garmin and remove its key, daily metrics, activities, charts, heart rate zones and workout links. Workouts, sets and body measurements will stay.</string>
+    <string name="watch_erase_copies">This cannot be undone. This leaves Garmin Connect and existing backups, including the undo copy, intact. Autosave will update the linked file.</string>
+    <string name="watch_erase_summaries">Also clear heart rate, calories and watch duration in all workouts and the maximum heart rate setting, including manual entries</string>
+    <string name="watch_erasing">Erasing watch data…</string>
+    <string name="watch_erased">Watch data cleared from the log</string>
+    <string name="watch_erase_failed">Could not finish erasing data. Check your Garmin connection and try again.</string>
 </resources>

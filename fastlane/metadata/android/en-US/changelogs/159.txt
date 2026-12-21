@@ -1,0 +1,4 @@
+• Settings explain where data is stored and how to remove backups
+• Disconnect Garmin and erase watch data without deleting workouts. Clearing workout metrics including manual entries is optional
+• Android Auto Backup is disabled. Save a JSON file or set up backups in the app before changing phones
+• Statistic icons no longer cover large numbers

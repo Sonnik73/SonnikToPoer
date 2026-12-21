@@ -60,6 +60,17 @@ class ChangelogTest {
     }
 
     @Test
+    fun catalogUsesSeparateScreenshotsForEachLanguage() {
+        val root = File("../fastlane/metadata/android")
+        for (number in 1..8) {
+            val path = "images/phoneScreenshots/0$number.png"
+            val ru = root.resolve("ru-RU/$path").readBytes()
+            val en = root.resolve("en-US/$path").readBytes()
+            assertTrue(path, ru.isNotEmpty() && en.isNotEmpty() && !ru.contentEquals(en))
+        }
+    }
+
+    @Test
     fun shortDescriptionsFit() {
         listOf("ru-RU", "en-US").forEach { locale ->
             val text = File("../fastlane/metadata/android/$locale/short_description.txt").readText()

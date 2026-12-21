@@ -82,7 +82,6 @@ class WatchWidget : AppWidgetProvider() {
         /** Перерисовывает виджет по текущим данным (при размещении, раз в полчаса и после смены прозрачности). */
         suspend fun refresh(context: Context) {
             val app = context.applicationContext as SonnikApp
-            // В сборке без сети объекта синхронизации нет — обращение к нему бросает исключение.
             val syncedAt = if (Flavor.GARMIN) app.garmin.state.value.lastSyncAt else 0L
             update(context, app.repository.lastHealthDays(DAYS), syncedAt)
         }
@@ -233,22 +232,19 @@ internal fun views(
         setTextColor(R.id.watch_score, recoveryColor(score / 100f).toArgb())
         setTextColor(R.id.watch_verdict, recoveryColor(score / 100f).toArgb())
     } else {
+        setTextViewText(R.id.watch_score, "")
         setViewVisibility(R.id.watch_score, View.GONE)
         setTextColor(R.id.watch_verdict, context.getColor(R.color.widget_text_secondary))
     }
     val shown = model.rows.take(maxRows * 2)
     CELLS.forEachIndexed { index, cell ->
         val row = shown.getOrNull(index)
-        if (row != null) {
-            setTextViewText(cell.label, row.label)
-            setTextViewText(cell.value, row.value)
-        }
-        setViewVisibility(cell.label, if (row != null) View.VISIBLE else View.GONE)
-        setViewVisibility(cell.value, if (row != null) View.VISIBLE else View.GONE)
+        text(cell.label, row?.label.orEmpty())
+        text(cell.value, row?.value.orEmpty())
     }
     ROWS.forEachIndexed { index, id -> setViewVisibility(id, if (index * 2 < shown.size) View.VISIBLE else View.GONE) }
     // Нажатие открывает показатели показанных суток.
-    model.day?.let { setOnClickPendingIntent(R.id.widget_root, openDayIntent(context, it)) }
+    setOnClickPendingIntent(R.id.widget_root, model.day?.let { openDayIntent(context, it) })
 }
 
 private fun RemoteViews.text(id: Int, text: String) {

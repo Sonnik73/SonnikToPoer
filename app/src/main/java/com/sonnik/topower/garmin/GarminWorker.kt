@@ -47,6 +47,7 @@ class GarminWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
 
         fun cancel(context: Context) {
+            if (!WorkManager.isInitialized()) return
             WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
             WorkManager.getInstance(context).cancelUniqueWork(SOON)
         }

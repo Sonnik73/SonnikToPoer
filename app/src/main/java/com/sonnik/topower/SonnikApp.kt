@@ -80,10 +80,9 @@ class SonnikApp : Application() {
             combine(repository.dao.observeHealthDays(), settings.readinessAdvice) { days, _ -> days }
                 .collectLatest { days ->
                     delay(300) // одна синхронизация записывает показатели много раз подряд
-                    if (days.isEmpty()) return@collectLatest
                     val shown = days.takeLast(WatchWidget.DAYS)
                     withContext(Dispatchers.Default) {
-                        WatchWidget.listInLauncher(this@SonnikApp)
+                        if (shown.isNotEmpty()) WatchWidget.listInLauncher(this@SonnikApp)
                         WatchWidget.update(this@SonnikApp, shown, garminSyncedAt())
                     }
                 }

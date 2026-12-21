@@ -18,6 +18,17 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
 class OfflineUpgradeTest {
+    @Test fun eraseAlsoForgetsCredentialsLeftByFull() {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        val sync = app.getSharedPreferences("garmin", Context.MODE_PRIVATE)
+        val keys = app.getSharedPreferences("garmin_secrets", Context.MODE_PRIVATE)
+        sync.edit().putBoolean("has_key", true).apply()
+        keys.edit().putString("api_key", "test").putString("token", "test").putString("token_expires", "test").apply()
+        kotlinx.coroutines.runBlocking { app.garmin.eraseWatchData(false) }
+        assertFalse(sync.getBoolean("has_key", true))
+        assertTrue(keys.all.isEmpty())
+    }
+
     @Test fun switchFromFullRemovesNetworkWorkButKeepsFileBackups() {
         val app = ApplicationProvider.getApplicationContext<SonnikApp>()
         if (!WorkManager.isInitialized()) WorkManager.initialize(app, Configuration.Builder().build())

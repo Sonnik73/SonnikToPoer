@@ -178,6 +178,17 @@ class WatchWidgetTest {
         assertEquals(View.GONE, view.findViewById<View>(R.id.watch_row_5).visibility)
     }
 
+    @Test fun reusingWidgetAfterErasureClearsOldHealthText() {
+        val old = watchWidgetModel(context, baseline(today) + fullDay(today), syncedAt)
+        val view = views(context, old).apply(context, FrameLayout(context))
+        assertEquals("7:15", view.text(R.id.watch_value_1))
+        views(context, watchWidgetModel(context, emptyList())).reapply(context, view)
+        listOf(R.id.watch_score, R.id.watch_synced, R.id.watch_value_1, R.id.watch_value_10).forEach {
+            assertEquals("", view.text(it))
+        }
+        assertEquals(context.getString(R.string.widget_watch_no_data), view.text(R.id.watch_verdict))
+    }
+
     @Test fun noDataViews() {
         val view = views(context, watchWidgetModel(context, emptyList())).apply(context, FrameLayout(context))
 

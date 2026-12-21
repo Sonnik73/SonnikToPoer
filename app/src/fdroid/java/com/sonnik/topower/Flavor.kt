@@ -21,8 +21,14 @@ object Flavor {
         throw UnsupportedOperationException("Google sign-in is not available in the F-Droid build")
     }
 
-    fun garminSecrets(context: Context): SecretStore =
-        throw UnsupportedOperationException("Garmin sync is not available in the F-Droid build")
+    // После перехода с full пользователь может стереть оставшиеся ключ и токен без доступа к ним.
+    fun garminSecrets(context: Context): SecretStore = object : SecretStore {
+        override fun get(name: String): String? = null
+        override fun put(name: String, value: String?) {
+            require(value == null)
+            context.getSharedPreferences("garmin_secrets", Context.MODE_PRIVATE).edit().remove(name).apply()
+        }
+    }
 
     fun garminApi(secrets: SecretStore): GarminApi =
         throw UnsupportedOperationException("Garmin sync is not available in the F-Droid build")

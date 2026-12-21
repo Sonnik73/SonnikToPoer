@@ -1,5 +1,11 @@
 # What's new in SonnikToPower
 
+## 1.59
+- Settings explain where data is stored and how to remove backups
+- Disconnect Garmin and erase watch data without deleting workouts. Clearing workout metrics including manual entries is optional
+- Android Auto Backup is disabled. Save a JSON file or set up backups in the app before changing phones
+- Statistic icons no longer cover large numbers
+
 ## 1.58
 - Start your first workout from scratch, use a ready-made template or restore your log from a file
 - Resume at the top of the home screen with the exercise name and set count. You can discard an empty workout

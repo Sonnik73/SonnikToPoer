@@ -26,6 +26,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sonnik.topower.MainActivity
 import com.sonnik.topower.SonnikApp
+import com.sonnik.topower.R
 import com.sonnik.topower.data.AppSettings
 import com.sonnik.topower.data.BackupCodec
 import com.sonnik.topower.data.BackupCounts
@@ -92,7 +93,8 @@ class ScreenshotTest {
         app.settings.setBodyTypeAsked(true)
         // Приложение при старте само заполняет упражнения в главном потоке. Блокировать его
         // ожиданием нельзя (взаимная блокировка), поэтому готовим данные в фоне, прокручивая очередь.
-        inBackground { seedDemoData(app.repository, app.settings) }
+        val russian = compose.activity.resources.configuration.locales[0].language == "ru"
+        inBackground { seedDemoData(app.repository, app.settings, russian) }
     }
 
     /** Выполняет [block] в фоне, прокручивая очередь главного потока, пока он не закончится. */
@@ -167,6 +169,77 @@ class ScreenshotTest {
         waitText("Your first workout")
         compose.onAllNodesWithText("Use a template")[0].assertIsDisplayed()
         compose.onAllNodesWithText("Restore from a backup")[0].assertIsDisplayed()
+    }
+
+    @Test fun catalogRussian() = catalog("ru-RU", "Жим гантелей лёжа", "Подтягивания", "Планка", "Красная")
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h780dp-xhdpi")
+    fun catalogEnglish() = catalog("en-US", "Dumbbell bench press", "Pull-ups", "Plank", "Red")
+
+    /** Один и тот же маршрут с локализованным дневником для обеих карточек Fastlane. */
+    private fun catalog(locale: String, press: String, pull: String, plank: String, band: String) {
+        fun label(id: Int) = compose.activity.getString(id)
+        fun back() {
+            compose.onAllNodesWithContentDescription(label(R.string.back))[0].performClick()
+            compose.mainClock.advanceTimeBy(1500)
+            compose.waitForIdle()
+        }
+        val resume = label(R.string.continue_workout)
+        shoot("catalog-$locale-03") {
+            waitText(label(R.string.muscles_train_now).substringBefore("%"), substring = true)
+            waitText(resume)
+        }
+        click(resume)
+        shoot("catalog-$locale-01") {
+            waitText(press)
+            waitText(label(R.string.record_line).substringBefore("%"), substring = true)
+        }
+        click(label(R.string.add_set))
+        shoot("catalog-$locale-04") { waitText(label(R.string.new_set)) }
+        click(label(R.string.cancel))
+        back()
+        waitText(resume)
+        tab("History")
+        shoot("catalog-$locale-05") { waitText(pull, substring = true) }
+        tab("Stats")
+        val overview = label(R.string.stats_overview)
+        shoot("catalog-$locale-06") { waitText(overview) }
+        listWith(overview).performScrollToNode(hasText(press))
+        click(press, inList = true)
+        shoot("catalog-$locale-02") { waitText(label(R.string.progress_title)) }
+        back()
+        tab("Exercises")
+        shoot("catalog-$locale-07") { waitText(plank) }
+        tab("Inventory")
+        shoot("catalog-$locale-08") { waitText(band) }
+    }
+
+    @Test fun privacyAndWatchErasure() {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        val repo = app.repository
+        inBackground { seedGarminData(repo, app.settings) }
+        val sets = inBackground { repo.dao.allSets() }
+        val counts = inBackground { repo.dao.backupCounts() }
+        compose.onAllNodesWithContentDescription("Настройки")[0].performClick()
+        waitText("Таймер отдыха")
+        val action = "Удалить данные часов"
+        listWith("Таймер отдыха").performScrollToNode(hasText(action))
+        shoot("56-privacy") { waitText("Дней с данными", substring = true) }
+        click("Где хранятся данные")
+        waitText("JSON и CSV", substring = true)
+        click("Закрыть")
+        click(action)
+        shoot("57-erase-watch") { waitText("Удалить данные часов с телефона?") }
+        click("Отмена")
+        assertTrue(inBackground { repo.dao.allHealthDays().isNotEmpty() })
+        click(action)
+        waitText("Удалить данные часов с телефона?")
+        click("Удалить")
+        waitText("Дней с данными: 0 · Активности: 0 · Графики: 0")
+        assertEquals(sets, inBackground { repo.dao.allSets() })
+        assertEquals(counts, inBackground { repo.dao.backupCounts() })
+        assertTrue(inBackground { repo.dao.allDayCurves().isEmpty() && repo.dao.allHrCurves().isEmpty() })
     }
 
     @Test fun home() = shoot("01-home") { waitText("Можно тренировать", substring = true) }
@@ -576,8 +649,10 @@ class ScreenshotTest {
 
     /** Нажатие на вкладку в нижней панели. */
     private fun tab(name: String) {
-        val title = mapOf("History" to "История", "Stats" to "Статистика", "Exercises" to "Упражнения", "Inventory" to "Инвентарь")
-            .getValue(name)
+        val title = compose.activity.getString(mapOf(
+            "History" to R.string.nav_history, "Stats" to R.string.nav_stats,
+            "Exercises" to R.string.nav_exercises, "Inventory" to R.string.nav_inventory,
+        ).getValue(name))
         compose.waitForIdle()
         compose.onNodeWithTag("tab_$name").performClick()
         // Перелистывание анимируется: даём анимации гарантированно закончиться, затем проверяем,
@@ -632,10 +707,11 @@ class ScreenshotTest {
 }
 
 /** Демо-данные: инвентарь, упражнения, шаблон, восемь прошлых тренировок и одна текущая. */
-suspend fun seedDemoData(repo: Repository, settings: AppSettings) {
+suspend fun seedDemoData(repo: Repository, settings: AppSettings, russian: Boolean = true) {
+    fun local(ru: String, en: String) = if (russian) ru else en
     val dao = repo.dao
     // Упражнения по умолчанию заменяем демо-набором.
-    repo.seedDefaultsIfNeeded(settings, russian = true)
+    repo.seedDefaultsIfNeeded(settings, russian = russian)
     dao.clearExercises()
     val day = 86_400_000L
     val now = System.currentTimeMillis()
@@ -643,22 +719,22 @@ suspend fun seedDemoData(repo: Repository, settings: AppSettings) {
     val d10 = EquipmentEntity(type = "DUMBBELL", weight = 10.0)
     val d12 = EquipmentEntity(type = "DUMBBELL", weight = 12.0)
     val d14 = EquipmentEntity(type = "DUMBBELL", weight = 14.0)
-    val red = EquipmentEntity(name = "Красная", type = "BAND", minResistance = 7.0, maxResistance = 16.0, color = 0xFFE53935)
-    val blue = EquipmentEntity(name = "Синяя", type = "BAND", minResistance = 11.0, maxResistance = 23.0, color = 0xFF1E88E5)
+    val red = EquipmentEntity(name = local("Красная", "Red"), type = "BAND", minResistance = 7.0, maxResistance = 16.0, color = 0xFFE53935)
+    val blue = EquipmentEntity(name = local("Синяя", "Blue"), type = "BAND", minResistance = 11.0, maxResistance = 23.0, color = 0xFF1E88E5)
     dao.insertEquipment(listOf(d10, d12, d14, red, blue))
 
-    val press = ExerciseEntity(name = "Жим гантелей лёжа", trackWeight = true, equipmentType = "DUMBBELL", muscles = "CHEST,FRONT_DELTS,TRICEPS", repMin = 8, repMax = 12,
-        technique = com.sonnik.topower.data.TECHNIQUE.getValue("Жим гантелей лёжа").first)
-    val pull = ExerciseEntity(name = "Подтягивания", trackWeight = true, useBodyWeight = true, muscles = "LATS,BICEPS", repMin = 5, repMax = 8)
-    val row = ExerciseEntity(name = "Тяга резины к поясу", trackWeight = true, equipmentType = "BAND", muscles = "LATS,REAR_DELTS")
-    val plank = ExerciseEntity(name = "Планка", trackReps = false, trackTime = true, muscles = "ABS")
-    val squat = ExerciseEntity(name = "Приседания", trackWeight = true, useBodyWeight = true, muscles = "QUADS,GLUTES")
+    val press = ExerciseEntity(name = local("Жим гантелей лёжа", "Dumbbell bench press"), trackWeight = true, equipmentType = "DUMBBELL", muscles = "CHEST,FRONT_DELTS,TRICEPS", repMin = 8, repMax = 12,
+        technique = com.sonnik.topower.data.TECHNIQUE.getValue("Жим гантелей лёжа").let { if (russian) it.first else it.second })
+    val pull = ExerciseEntity(name = local("Подтягивания", "Pull-ups"), trackWeight = true, useBodyWeight = true, muscles = "LATS,BICEPS", repMin = 5, repMax = 8)
+    val row = ExerciseEntity(name = local("Тяга резины к поясу", "Band row"), trackWeight = true, equipmentType = "BAND", muscles = "LATS,REAR_DELTS")
+    val plank = ExerciseEntity(name = local("Планка", "Plank"), trackReps = false, trackTime = true, muscles = "ABS")
+    val squat = ExerciseEntity(name = local("Приседания", "Squats"), trackWeight = true, useBodyWeight = true, muscles = "QUADS,GLUTES")
     dao.insertExercises(listOf(press, pull, row, plank, squat))
 
-    val templateId = repo.createTemplate("Верх тела")
+    val templateId = repo.createTemplate(local("Верх тела", "Upper body"))
     repo.addExercisesToTemplate(templateId, listOf(press.id, pull.id, row.id, plank.id))
-    repo.addExercisesToTemplate(repo.createTemplate("Ноги"), listOf(squat.id))
-    repo.addExercisesToTemplate(repo.createTemplate("Кор"), listOf(plank.id))
+    repo.addExercisesToTemplate(repo.createTemplate(local("Ноги", "Legs")), listOf(squat.id))
+    repo.addExercisesToTemplate(repo.createTemplate(local("Кор", "Core")), listOf(plank.id))
 
     suspend fun workout(start: Long, finished: Boolean, bodyWeight: Double, sets: List<Pair<ExerciseEntity, List<SetEntity>>>, watch: Boolean) {
         val w = WorkoutEntity(

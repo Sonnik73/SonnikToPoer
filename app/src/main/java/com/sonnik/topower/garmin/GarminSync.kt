@@ -19,6 +19,8 @@ import com.sonnik.topower.domain.resampleHeartRate
 import com.sonnik.topower.fit.FitDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -119,13 +121,13 @@ class GarminSync(
     val state: StateFlow<GarminState> = _state.asStateFlow()
 
     /** Запоминает ключ и сразу проверяет его первой синхронизацией. false — ключ не годится или сеть недоступна (причина в [state]). */
-    suspend fun connect(key: String, now: Long = System.currentTimeMillis()): Boolean {
+    suspend fun connect(key: String, now: Long = System.currentTimeMillis()): Boolean = lock.withLock {
         val trimmed = key.trim()
         if (trimmed.isEmpty()) return false
         withContext(Dispatchers.IO) { GarminAuth.saveKey(secrets, trimmed) }
         prefs.edit().putBoolean(KEY_HAS_KEY, true).apply()
         _state.value = _state.value.copy(connected = true)
-        val ok = syncNow(now)
+        val ok = syncLocked(now, full = null, manual = false)
         if (!ok && _state.value.errorKind == GarminError.KEY) {
             // Ключ не принят: забываем его, а причину оставляем на экране.
             withContext(Dispatchers.IO) { GarminAuth.clear(secrets) }
@@ -139,10 +141,33 @@ class GarminSync(
 
     /** Отключает синхронизацию и удаляет ключ. Уже полученные данные остаются. */
     fun disconnect() {
-        scope.launch { withContext(Dispatchers.IO) { GarminAuth.clear(secrets) } }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            lock.withLock { disconnectLocked() }
+        }
+    }
+
+    private suspend fun disconnectLocked() {
         prefs.edit().putBoolean(KEY_HAS_KEY, false).remove(KEY_ERROR).remove(KEY_ERROR_KIND).remove(KEY_ERROR_DETAIL).apply()
         _state.value = _state.value.copy(connected = false, lastError = null, errorKind = null, errorDetail = null)
         cancel(context)
+        withContext(Dispatchers.IO + NonCancellable) { GarminAuth.clear(secrets) }
+    }
+
+    /** Дожидаемся текущей синхронизации, чтобы её запоздалый ответ не вернул данные после удаления. */
+    suspend fun eraseWatchData(includeSummaries: Boolean) = lock.withLock {
+        withContext(NonCancellable) {
+            disconnectLocked()
+            repository.eraseWatchData(includeSummaries)
+            if (includeSummaries) settings.setMaxHeartRate(null)
+            // Сохраняем лимиты и срок ожидания Garmin даже при повторном подключении.
+            val metadata = listOf(
+                KEY_LAST, KEY_ATTEMPT, KEY_LAST_FULL, KEY_LINKED, KEY_HISTORY_UNTIL, KEY_DAYS_UNTIL_LEGACY,
+                KEY_FAILED_CURVES, KEY_RECHECK_AT, KEY_COUNT_DAYS, KEY_COUNT_NIGHTS, KEY_COUNT_ACTIVITIES,
+                KEY_COUNT_CURVES, KEY_COUNT_REQUESTS, KEY_WARNINGS,
+            )
+            prefs.edit().apply { metadata.forEach { remove(it) } }.apply()
+            _state.value = GarminState(requestsToday = state.value.requestsToday, requestLimit = state.value.requestLimit)
+        }
     }
 
     fun launchSyncIfDue() {
@@ -167,7 +192,11 @@ class GarminSync(
      * ([MANUAL_RETRY_MS]) и срок, который Garmin назвал сам.
      */
     suspend fun syncNow(now: Long = System.currentTimeMillis(), full: Boolean? = null, manual: Boolean = false): Boolean = lock.withLock {
-        if (!_state.value.connected) return@withLock false
+        syncLocked(now, full, manual)
+    }
+
+    private suspend fun syncLocked(now: Long, full: Boolean?, manual: Boolean): Boolean {
+        if (!_state.value.connected) return false
         val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
         // Сначала пауза: у кого она перешла из прошлой версии, тот и предел запросов получает уменьшенный.
         val pausedUntil = ratePauseUntil(now)
@@ -182,7 +211,7 @@ class GarminSync(
                 errorDetail = prefs.getString(KEY_ERROR_DETAIL, null),
                 requestLimit = prefs.getInt(KEY_REQ_CAP, REQUESTS_PER_DAY),
             )
-            return@withLock false
+            return false
         }
         // Заблокированные попытки на следующий день не должны поднимать предел раз за разом.
         val cap = requestLimit(today, now)
@@ -191,7 +220,7 @@ class GarminSync(
         prefs.edit().putLong(KEY_ATTEMPT, now).apply()
         val report = SyncReport()
         var client: GarminApi? = null
-        try {
+        return try {
             val api = apiFactory(secrets).also { client = it }
             // Чего ещё можно попросить сегодня: шаги синхронизации расходуют запросы по важности
             // и сверяются не с планом, а с реально ушедшими. Ручная не считается с дневным пределом:

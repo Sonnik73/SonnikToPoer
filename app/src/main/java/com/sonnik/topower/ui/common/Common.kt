@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -169,35 +170,37 @@ data class Stat(val label: String, val value: String, val icon: ImageVector? = n
 @Composable
 fun StatTile(label: String, value: String, modifier: Modifier = Modifier, icon: ImageVector? = null, delta: StatDelta? = null) {
     Card(modifier = modifier) {
-        // Значок — в правом верхнем углу, чтобы плитка не становилась выше.
-        Box(Modifier.padding(12.dp).fillMaxWidth()) {
-            Column {
+        Column(Modifier.padding(12.dp).fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     value,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // Динамика к прошлому периоду: рост — зелёным, падение — красным; без изменения — не показываем.
-                if (delta != null) {
-                    Text(
-                        (if (delta.up) "↑ " else "↓ ") + delta.text,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (delta.up) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
-                    )
+                // Сначала измеряется число. Рисуем необязательный значок только если он помещается целиком.
+                if (icon != null) {
+                    Box(
+                        Modifier.padding(start = 4.dp).size(26.dp)
+                            .drawWithContent { if (size.width >= 26.dp.roundToPx()) drawContent() }
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
+                    }
                 }
             }
-            if (icon != null) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .size(26.dp)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
-                }
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (delta != null) {
+                Text(
+                    (if (delta.up) "↑ " else "↓ ") + delta.text,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (delta.up) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
+                )
             }
         }
     }

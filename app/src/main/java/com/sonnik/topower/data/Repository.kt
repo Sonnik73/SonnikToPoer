@@ -427,6 +427,17 @@ class Repository(
 
     // ---- Garmin ----
 
+    /** В итогах тренировки автоматические и ручные значения неразличимы. Удаляем их только по выбору пользователя. */
+    internal suspend fun eraseWatchData(includeSummaries: Boolean) = db.withTransaction {
+        dao.clearHrCurves()
+        dao.clearDayCurves()
+        dao.clearHealthDays()
+        dao.clearWatchActivities()
+        val time = now()
+        dao.unlinkWatchActivities(time)
+        if (includeSummaries) dao.clearWatchSummaries(time)
+    }
+
     /** Завершённые тренировки за последние [days] суток без привязки к Garmin — с их окном на шкале времени. */
     suspend fun workoutsToLink(days: Int, now: Long = now()): List<WorkoutWindow> =
         dao.unlinkedFinishedWorkouts(now - days * DAY_MS).map { w ->

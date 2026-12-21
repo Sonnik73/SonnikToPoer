@@ -42,7 +42,8 @@
 ## IzzyOnDroid
 
 Перед заявкой проверьте [условия приёма](https://izzyondroid.org/docs/general/AppInclusionPolicy/).
-Они ограничивают использование кода, сгенерированного ИИ. В версиях 1.57 и 1.58 есть код, подготовленный с помощью OpenAI Codex.
+Согласно разделу AI policy, включение кода, сгенерированного ИИ, с большой вероятностью
+приведёт к отклонению заявки. В версиях 1.57–1.59 есть код, подготовленный с помощью OpenAI Codex.
 Уточните допустимость включения через [контакты каталога](https://izzyondroid.org/contact/)
 и укажите, как велась разработка. Переход на вариант `fdroid` сам по себе этот вопрос не решает.
 
@@ -75,12 +76,30 @@ CI запускает тесты обоих вариантов. У `fdroid` пр
 ### Подача заявки
 
 1. Убедитесь, что исходники и подписанный APK доступны публично.
-2. В [примере метаданных](com.sonnik.topower.yml) указан проверенный релиз 1.56. Перед заявкой
+2. В [примере метаданных](com.sonnik.topower.yml) указан проверенный релиз 1.58. Перед заявкой
    обновите `versionName`, `versionCode`, `CurrentVersion` и `CurrentVersionCode` по выпущенному
    релизу. В поле `commit` укажите полный хеш коммита тега из `git rev-parse 'vX.Y^{commit}'`.
 3. Следуйте [инструкции F-Droid](https://f-droid.org/docs/Submitting_to_F-Droid_Quick_Start_Guide/).
    Для запроса на включение в [fdroiddata](https://gitlab.com/fdroid/fdroiddata) подготовьте
    `metadata/com.sonnik.topower.yml`. Проверьте файл с помощью `fdroid lint com.sonnik.topower`.
+
+## Скриншоты для каталогов
+
+Оба набора по восемь кадров создаёт тест `ScreenshotTest` на демонстрационных данных без
+личных аккаунтов. Чтобы обновить их после изменения интерфейса, выполните в корне проекта
+
+```bash
+SCREENSHOTS=1 ./gradlew testFdroidReleaseUnitTest --rerun-tasks --tests '*ScreenshotTest.catalog*'
+for locale in ru-RU en-US; do
+  for number in 01 02 03 04 05 06 07 08; do
+    cp "app/build/screenshots/catalog-$locale-$number.png" \
+       "fastlane/metadata/android/$locale/images/phoneScreenshots/$number.png"
+  done
+done
+```
+
+Просмотрите каждый набор перед коммитом. Проверьте числа в статистике, язык названий
+упражнений и соответствие кадров описанию сборки `fdroid`.
 
 ## При каждом выпуске
 

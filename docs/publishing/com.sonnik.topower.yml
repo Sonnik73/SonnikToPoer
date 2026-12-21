@@ -14,9 +14,9 @@ Repo: https://github.com/Sonnik73/SonnikToPoer.git
 Binaries: https://github.com/Sonnik73/SonnikToPoer/releases/download/v%v/SonnikToPower-fdroid-%v.apk
 
 Builds:
-  - versionName: '1.56'
-    versionCode: 156
-    commit: 0c8f137808c76b7c51e392e0e5899688a346a072
+  - versionName: '1.58'
+    versionCode: 158
+    commit: 6bd4dfb1567d8f39c41d7b76f14a4ef66d8e0b26
     subdir: app
     gradle:
       - fdroid
@@ -26,5 +26,5 @@ AllowedAPKSigningKeys: 0f057701a7946499a2b97891744a4ced2ad8f6adaea70494cd5a809e5
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
 UpdateCheckData: gradle.properties|appVersionCode=(\d+)|.|appVersion=(.+)
-CurrentVersion: '1.56'
-CurrentVersionCode: 156
+CurrentVersion: '1.58'
+CurrentVersionCode: 158
