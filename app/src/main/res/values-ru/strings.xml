@@ -613,12 +613,17 @@
     <string name="widget_watch_preview_stress">27</string>
     <string name="widget_watch_preview_battery">31</string>
     <string name="widget_watch_preview_hrv">45 мс</string>
-    <string name="volume_sets_week">%d рабочих подх. за 7 дней</string>
-    <string name="muscle_never">ещё не тренировалась</string>
-    <string name="muscle_ready_in">восстановится через %s</string>
+    <plurals name="volume_sets_week">
+        <item quantity="one">%d рабочий подход за 7 дней</item>
+        <item quantity="few">%d рабочих подхода за 7 дней</item>
+        <item quantity="many">%d рабочих подходов за 7 дней</item>
+        <item quantity="other">%d рабочего подхода за 7 дней</item>
+    </plurals>
+    <string name="muscle_never">тренировок пока нет</string>
+    <string name="muscle_ready_in">до восстановления %s</string>
     <string name="muscles_tap_hint">Нажмите на мышцу, чтобы увидеть её состояние</string>
-    <string name="muscle_ready_now">готова к тренировке</string>
-    <string name="muscle_stale_long">давно не тренировалась</string>
+    <string name="muscle_ready_now">можно тренировать</string>
+    <string name="muscle_stale_long">давно без нагрузки</string>
     <string name="template_readiness">Готовность %d%%</string>
     <string name="generate_template">Подобрать на отдохнувшие мышцы</string>
     <string name="generated_template_name">Подбор: %s</string>
@@ -886,4 +891,8 @@
     <string name="goal_seconds">Время, с</string>
     <string name="measure_goals">Цели по замерам</string>
     <string name="measure_goals_close">Скрыть цели</string>
+    <string name="map_expand">Увеличить схему мышц</string>
+    <string name="map_zoom">Увеличить вдвое</string>
+    <string name="map_reset">Показать всё тело</string>
+    <string name="map_gestures">Для увеличения дважды коснитесь нужного участка или разведите пальцы.</string>
 </resources>

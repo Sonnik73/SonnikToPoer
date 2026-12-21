@@ -10,17 +10,27 @@ import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.Shader
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.sonnik.topower.R
 import com.sonnik.topower.data.MeasurementPart
 import com.sonnik.topower.domain.Muscle
 import kotlin.math.cos
@@ -29,147 +39,12 @@ import kotlin.math.max
 import kotlin.math.sin
 import android.graphics.Path as APath
 
-/*
- * Анатомическая схема тела на холсте 100×200. Фигура строится из левой половины, правая — зеркальная.
- * Контуры — замкнутые сплайны Катмулла–Рома через опорные точки; мышца может состоять из нескольких
- * частей (кубики пресса, головки квадрицепса и икр). Поверх цвета — лёгкий объём (градиент), волокна
- * по форме мышцы (веером к прикреплению или дугами вдоль оси), сухожилия и вены.
- * Один рисовальщик на android.graphics.Canvas — и для экрана, и для виджета.
- */
-
 private typealias Pt = PointF
-
-/*
- * Женская фигура строится из тех же точек, пересчитанных по пропорциям: уже плечи и талия, шире бёдра.
- * Пересчёт зависит только от высоты и расстояния до оси, поэтому зеркальные части остаются зеркальными.
- */
-private var buildingFemale = false
-
-/** Все фигуры строятся под одной блокировкой: флаг [buildingFemale] общий. */
-private val FIGURE_LOCK = Any()
-
-/** Ширина женской фигуры относительно мужской на высоте y (опорные точки, между ними — линейно). */
-private val FEMALE_WIDTH = listOf(
-    0f to 0.93f, 18f to 0.93f, 22f to 0.86f, 28f to 0.86f, 44f to 0.88f, 56f to 0.86f, 66f to 0.8f, 76f to 0.8f,
-    88f to 0.96f, 100f to 1.12f, 108f to 1.12f, 120f to 1.07f, 140f to 1.01f, 160f to 0.95f, 200f to 0.92f,
-)
-
-private fun femaleWidth(x: Float, y: Float): Float {
-    // Руки от плеча до кисти сужаются вместе с плечами и не меняют форму.
-    if (kotlin.math.abs(x - 50f) > 19.5f && y in 28f..104f) return 0.86f
-    val i = FEMALE_WIDTH.indexOfFirst { it.first >= y }.coerceAtLeast(1)
-    val (y0, k0) = FEMALE_WIDTH[i - 1]
-    val (y1, k1) = FEMALE_WIDTH[i]
-    return k0 + (k1 - k0) * ((y - y0) / (y1 - y0)).coerceIn(0f, 1f)
-}
-
-private fun pt(x: Number, y: Number): PointF {
-    val px = x.toFloat()
-    val py = y.toFloat()
-    val fw = if (buildingFemale) femaleWidth(px, py) else 1f
-    val fx = 50f + (px - 50f) * fw
-    val shape = buildingShape ?: return PointF(fx, py)
-    return PointF(shapedX(shape, px, py, fx, fw), py)
-}
-
-/**
- * Обхваты фигуры относительно обычной: 1 — без изменений, 1.1 — на 10 % шире на схеме.
- * Строится из замеров (см. MeasurementsUi) — на карточке замеров «было / стало».
- */
-data class BodyShape(
-    val biceps: Float = 1f,
-    val forearm: Float = 1f,
-    val chest: Float = 1f,
-    val waist: Float = 1f,
-    val hips: Float = 1f,
-    val thigh: Float = 1f,
-    val calf: Float = 1f,
-)
-
-/** Фигура с изменёнными обхватами строится так же, как женская: точки пересчитываются в [pt]. */
-private var buildingShape: BodyShape? = null
-
-private fun <T> shaped(shape: BodyShape, block: () -> T): T {
-    buildingShape = shape
-    try {
-        return block()
-    } finally {
-        buildingShape = null
-    }
-}
-
-/** Значение на высоте [y] по опорным точкам (между ними — линейно, за краями — крайние значения). */
-private fun interpolate(table: List<Pair<Float, Float>>, y: Float): Float {
-    if (y <= table.first().first) return table.first().second
-    if (y >= table.last().first) return table.last().second
-    val i = table.indexOfFirst { it.first >= y }
-    val (y0, v0) = table[i - 1]
-    val (y1, v1) = table[i]
-    return v0 + (v1 - v0) * (y - y0) / (y1 - y0)
-}
-
-/** Середина левой руки на высоте y: относительно неё рука становится толще или тоньше. */
-private val ARM_AXIS = listOf(28f to 29f, 40f to 26.8f, 52f to 25.5f, 60f to 24.5f, 68f to 22.5f, 80f to 20.3f, 92f to 18.3f, 104f to 18f)
-private const val LEG_AXIS = 41.5f
-/** Половина ширины плеч и расстояние от середины тела до оси ноги — на столько сдвигаются руки и ноги. */
-private const val SHOULDER_HALF = 19f
-private const val HIP_TO_LEG = 50f - LEG_AXIS
-/** От оси руки до её внутреннего края. */
-private const val ARM_INNER_HALF = 5.5f
-
-/**
- * X точки фигуры с обхватами [s]. [px], [py] — исходная точка (по ней видно, рука это, нога или корпус),
- * [fx] — уже пересчитанная для женской фигуры, [fw] — её коэффициент ширины.
- * Корпус расширяется от середины тела; руки и ноги — от своей оси и сдвигаются вместе с плечами и бёдрами,
- * чтобы не отрываться от корпуса.
- */
-private fun shapedX(s: BodyShape, px: Float, py: Float, fx: Float, fw: Float): Float {
-    if (kotlin.math.abs(px - 50f) < 0.01f) return fx // точки на середине тела остаются на ней
-    val side = if (px < 50f) -1f else 1f
-    fun axis(leftX: Float) = 50f + ((if (side < 0) leftX else 100f - leftX) - 50f) * fw
-    return when {
-        kotlin.math.abs(px - 50f) > 19.5f && py in 28f..106f -> {
-            val k = interpolate(
-                listOf(36f to 1f, 44f to s.biceps, 58f to s.biceps, 64f to (s.biceps + s.forearm) / 2, 70f to s.forearm, 86f to s.forearm, 94f to 1f),
-                py,
-            )
-            val a = axis(interpolate(ARM_AXIS, py))
-            // Толстая рука отодвигается от корпуса, а не наезжает на него.
-            a + (fx - a) * k + ((s.chest - 1f) * SHOULDER_HALF + maxOf(0f, k - 1f) * ARM_INNER_HALF) * fw * side
-        }
-        py >= 100f -> {
-            val k = interpolate(
-                listOf(100f to s.hips, 112f to s.thigh, 136f to s.thigh, 148f to (s.thigh + s.calf) / 2, 158f to s.calf, 172f to s.calf, 186f to 1f),
-                py,
-            )
-            val a = axis(LEG_AXIS)
-            // Нога сдвигается наружу настолько, чтобы её внутренний край не заходил за середину тела:
-            // бедро могло вырасти без ягодиц.
-            a + (fx - a) * k + (maxOf(s.hips, k) - 1f) * HIP_TO_LEG * fw * side
-        }
-        else -> {
-            val k = interpolate(
-                listOf(22f to 1f, 32f to s.chest, 50f to s.chest, 60f to (s.chest + s.waist) / 2, 68f to s.waist, 80f to s.waist, 92f to s.hips),
-                py,
-            )
-            50f + (fx - 50f) * k
-        }
-    }
-}
-
-private fun <T> female(block: () -> T): T {
-    buildingFemale = true
-    try {
-        return block()
-    } finally {
-        buildingFemale = false
-    }
-}
 
 private fun mirror(points: List<Pt>): List<Pt> = points.map { PointF(100f - it.x, it.y) }
 
 /** Натяжение сплайна: 0 — ломаная, 0.5 — плавно. */
-private const val TENSION = 0.5f
+private const val TENSION = 0.39f
 private const val SAMPLES_PER_SEGMENT = 8
 
 /** Контрольные точки кубического участка p1→p2 сплайна Катмулла–Рома. */
@@ -191,7 +66,7 @@ private fun APath.spline(points: List<Pt>) {
     close()
 }
 
-/** Открытый сплайн (вены, сухожильные линии): крайние точки повторяются. */
+/** Открытый сплайн (складки, сухожильные линии): крайние точки повторяются. */
 private fun APath.openSpline(points: List<Pt>) {
     val p = listOf(points.first()) + points + listOf(points.last())
     moveTo(points[0].x, points[0].y)
@@ -221,12 +96,6 @@ private fun splineSamples(points: List<Pt>): List<Pt> {
     return out
 }
 
-private fun APath.oval(cx: Float, cy: Float, rx: Float, ry: Float) {
-    val c = pt(cx, cy)
-    val sx = if (buildingFemale) femaleWidth(cx, cy) else 1f
-    addOval(RectF(c.x - rx * sx, c.y - ry, c.x + rx * sx, c.y + ry), APath.Direction.CW)
-}
-
 /** Ломаная из [n] точек, равномерно распределённых по длине [chain]. */
 private fun resample(chain: List<Pt>, n: Int): List<Pt> {
     if (chain.size < 2) return List(n) { chain.first() }
@@ -244,9 +113,9 @@ private fun resample(chain: List<Pt>, n: Int): List<Pt> {
 }
 
 /** Шаг между волокнами в единицах схемы. */
-private const val FIBER_STEP = 1.7f
+private const val FIBER_STEP = 1.27f
 private const val FIBER_POINTS = 24
-private const val FAN_START = 0.22f
+private const val FAN_START = 0.055f
 
 /**
  * Волокна вдоль оси под углом [deg]: контур делится на две стороны между крайними по оси точками,
@@ -288,282 +157,164 @@ private fun fanFibers(outline: List<Pt>, focus: Pt): APath {
         // Линии начинаются чуть дальше точки схождения — иначе там сливаются в тёмное пятно.
         edge.forEach { p ->
             moveTo(focus.x + (p.x - focus.x) * FAN_START, focus.y + (p.y - focus.y) * FAN_START)
-            lineTo(p.x, p.y)
+            val mx = (focus.x + p.x) * .5f
+            val my = (focus.y + p.y) * .5f
+            quadTo(mx + (p.x - focus.x) * .07f, my - kotlin.math.abs(p.x - focus.x) * .11f, p.x, p.y)
         }
     }
 }
 
-/**
- * Часть мышцы: контур, волокна и объём. Свет падает сверху слева: блик смещён к нему,
- * к дальнему краю мышца темнеет, а по краю внутри идёт мягкая тень — мышца выглядит выпуклой.
- */
-private class MuscleShape(val path: APath, val fibers: APath, val bounds: RectF) {
-    val shade: Shader = RadialGradient(
-        bounds.left + bounds.width() * 0.38f,
-        bounds.top + bounds.height() * 0.3f,
-        max(bounds.width(), bounds.height()) * 0.85f,
-        intArrayOf(
-            Color.White.copy(alpha = 0.26f).toArgb(),
-            Color.White.copy(alpha = 0.04f).toArgb(),
-            Color.Black.copy(alpha = 0.18f).toArgb(),
-        ),
-        floatArrayOf(0f, 0.45f, 1f),
-        Shader.TileMode.CLAMP,
-    )
+/** Храним геометрию в координатах фигуры. Масштаб для Region повышает точность на узких пучках. */
+private const val HIT_SCALE = 10
+
+private fun APath.hitArea(): Region {
+    val enlarged = APath()
+    transform(Matrix().apply { setScale(HIT_SCALE.toFloat(), HIT_SCALE.toFloat()) }, enlarged)
+    return Region().apply { setPath(enlarged, Region(0, 0, 100 * HIT_SCALE, 200 * HIT_SCALE)) }
 }
 
-private fun shape(points: List<Pt>, fiberDeg: Float, fan: Pt?): MuscleShape {
+internal class MuscleShape(val path: APath, val fibers: APath, val bounds: RectF, focus: Pt?) {
+    // Волокна сходят на нет у сухожилия, где расстояние между ними меньше толщины линии.
+    val fanLight = focus?.let {
+        RadialGradient(
+            it.x, it.y, max(bounds.width(), bounds.height()) * .52f,
+            intArrayOf(0x00FFFFFF, 0x11FFFFFF, 0x42FFFFFF),
+            floatArrayOf(0f, .34f, 1f), Shader.TileMode.CLAMP,
+        )
+    }
+    val area by lazy { path.hitArea() }
+
+    // Эллиптический свет повторяет пропорции пучка, в том числе у длинных мышц ног.
+    val light = RadialGradient(
+        0f, 0f, 1f,
+        intArrayOf(0x54FFFFFF, 0x17FFFFFF, 0x000D2541, 0x42091F39),
+        floatArrayOf(0f, .43f, .62f, 1f), Shader.TileMode.CLAMP,
+    ).apply {
+        setLocalMatrix(Matrix().apply {
+            setScale(bounds.width() * .68f, bounds.height() * .78f)
+            postTranslate(bounds.left + bounds.width() * .39f, bounds.top + bounds.height() * .34f)
+        })
+    }
+}
+
+private fun shape(points: List<Pt>, fiberDeg: Float, focus: Pt?): MuscleShape {
     val path = APath().apply { spline(points) }
-    // computeBounds(RectF) без флага есть только с API 34, а приложение работает с API 26.
     @Suppress("DEPRECATION")
     val bounds = RectF().also { path.computeBounds(it, true) }
     val outline = splineSamples(points)
-    return MuscleShape(path, if (fan != null) fanFibers(outline, fan) else longFibers(outline, fiberDeg), bounds)
+    val fibers = if (focus == null) longFibers(outline, fiberDeg) else fanFibers(outline, focus)
+    return MuscleShape(path, fibers, bounds, focus)
 }
 
-/** Фигура спереди или сзади: мышцы, светлые сухожилия и вены поверх. */
-private class Figure(
-    val muscles: Map<Muscle, List<MuscleShape>>,
-    val tendons: List<APath>,
-    val tendonLines: List<APath>,
-    val veins: List<APath>,
-    /** Тонкие тёмные линии поверх мышц: белая линия живота, ключицы, складки. */
-    val creases: List<APath>,
-)
-
-private class FigureBuilder {
+/** Все контуры, включая декоративные детали, преобразуются вместе при смене силуэта. */
+internal class FigureBuilder(private val projection: Projection) {
+    val female get() = projection.female
     val muscles = linkedMapOf<Muscle, MutableList<MuscleShape>>()
-    val tendons = mutableListOf<APath>()
-    val tendonLines = mutableListOf<APath>()
-    val veins = mutableListOf<APath>()
-    val creases = mutableListOf<APath>()
+    val silhouette = APath()
+    val bodyArea by lazy { silhouette.hitArea() }
+    val hairline = APath()
+    val tendons = APath()
+    val shadows = APath()
+    val creases = APath()
+    val highlights = APath()
 
-    /** Левая часть и её зеркальное отражение (волокна и точка прикрепления тоже отражаются). */
-    fun sym(muscle: Muscle, fiberDeg: Float, points: List<Pt>, fan: Pt? = null) {
-        muscles.getOrPut(muscle) { mutableListOf() } += listOf(
-            shape(points, fiberDeg, fan),
-            shape(mirror(points), 180f - fiberDeg, fan?.let { PointF(100f - it.x, it.y) }),
-        )
+    private fun points(xy: Array<out Number>) =
+        List(xy.size / 2) { i -> projection.pt(xy[2 * i], xy[2 * i + 1]) }
+
+    private fun symmetric(xy: Array<out Number>): APath {
+        val side = points(xy)
+        return APath().apply { spline(side + mirror(side).asReversed().drop(1).dropLast(1)) }
     }
 
-    fun center(muscle: Muscle, fiberDeg: Float, points: List<Pt>) {
-        muscles.getOrPut(muscle) { mutableListOf() } += shape(points, fiberDeg, null)
+    private fun APath.join(part: APath) {
+        if (isEmpty) set(part) else op(part, APath.Op.UNION)
     }
 
-    fun tendon(points: List<Pt>) {
-        tendons += APath().apply { spline(points) }
-        tendons += APath().apply { spline(mirror(points)) }
+    fun trunk(vararg xy: Number) = silhouette.join(symmetric(xy))
+    fun hair(vararg xy: Number) = hairline.join(symmetric(xy))
+
+    fun limb(vararg xy: Number) {
+        val side = points(xy)
+        silhouette.join(APath().apply { spline(side) })
+        silhouette.join(APath().apply { spline(mirror(side)) })
     }
 
-    fun tendonLine(points: List<Pt>) {
-        tendonLines += APath().apply { openSpline(points) }
-        tendonLines += APath().apply { openSpline(mirror(points)) }
+    private fun add(group: Muscle, angle: Float, xy: Array<out Number>, focus: Pt?) {
+        val side = points(xy)
+        val shapes = muscles.getOrPut(group) { mutableListOf() }
+        shapes += shape(side, angle, focus)
+        shapes += shape(mirror(side), 180f - angle, focus?.let { PointF(100f - it.x, it.y) })
     }
 
-    fun vein(points: List<Pt>) {
-        veins += APath().apply { openSpline(points) }
-        veins += APath().apply { openSpline(mirror(points)) }
+    fun muscle(group: Muscle, angle: Int, vararg xy: Number) = add(group, angle.toFloat(), xy, null)
+    fun fan(group: Muscle, x: Number, y: Number, vararg xy: Number) = add(group, 0f, xy, projection.pt(x, y))
+
+    private fun APath.pair(xy: Array<out Number>) {
+        val side = points(xy)
+        spline(side)
+        spline(mirror(side).asReversed())
     }
-
-    fun crease(points: List<Pt>, symmetric: Boolean = true) {
-        creases += APath().apply { openSpline(points) }
-        if (symmetric) creases += APath().apply { openSpline(mirror(points)) }
+    fun tendon(vararg xy: Number) = tendons.pair(xy)
+    fun shade(vararg xy: Number) = shadows.pair(xy)
+    fun glint(vararg xy: Number) {
+        val side = points(xy)
+        highlights.openSpline(side)
+        highlights.openSpline(mirror(side))
     }
-}
-
-private fun figure(block: FigureBuilder.() -> Unit): Figure =
-    FigureBuilder().apply(block).let { Figure(it.muscles, it.tendons, it.tendonLines, it.veins, it.creases) }
-
-/**
- * Части силуэта по отдельности: зеркальные части обходятся в обратную сторону, и в одном пути
- * их пересечения при заливке вычитались бы друг из друга.
- */
-private fun silhouette(): List<APath> = buildList {
-    fun part(block: APath.() -> Unit) = add(APath().apply(block))
-    part { oval(50f, 12.5f, 7.5f, 9.5f) }
-    part { spline(listOf(pt(45.5, 19), pt(54.5, 19), pt(55.5, 28), pt(44.5, 28))) }
-    val torsoLeft = listOf(pt(50, 26), pt(44, 26.5), pt(37, 28.5), pt(31, 31), pt(29, 37), pt(31, 46), pt(34, 56), pt(35.5, 68), pt(34, 80), pt(33, 92), pt(35, 104), pt(50, 108))
-    part { spline(torsoLeft + mirror(torsoLeft).reversed().drop(1).dropLast(1)) }
-    listOf(
-        listOf(pt(31, 30), pt(26, 32), pt(23, 38), pt(22, 48), pt(21, 60), pt(26, 63), pt(29, 54), pt(31, 44), pt(33, 36)),
-        listOf(pt(21, 59), pt(19, 70), pt(17, 82), pt(16, 92), pt(20, 94), pt(23, 84), pt(26, 71), pt(27, 62)),
-        listOf(pt(35, 100), pt(33, 116), pt(34.5, 134), pt(37, 148), pt(46, 150), pt(48.5, 132), pt(49.5, 114), pt(50, 106)),
-        listOf(pt(36.5, 146), pt(35, 160), pt(36.5, 176), pt(38.5, 190), pt(44.5, 190), pt(45.5, 174), pt(46.5, 160), pt(46, 148)),
-    ).forEach { part { spline(it) }; part { spline(mirror(it)) } }
-    // Кисть: ладонь с большим пальцем к корпусу — овал выглядел как мяч.
-    val hand = listOf(
-        pt(18.4, 93.4), pt(20.8, 94.2), pt(22.2, 96.4), pt(22.4, 98.4), pt(21.2, 99.4),
-        pt(21.6, 101), pt(18.8, 102.6), pt(15.8, 101.8), pt(14.6, 98.6), pt(15.2, 95.4),
-    )
-    part { spline(hand) }
-    part { spline(mirror(hand)) }
-    // Стопа: пятка у голени, носки наружу — вместо плоского овала.
-    val foot = listOf(
-        pt(40.8, 188.8), pt(44.4, 190), pt(45.4, 193), pt(42.6, 195.2), pt(38.4, 195.4), pt(36.2, 192.6), pt(37.4, 189.8),
-    )
-    part { spline(foot) }
-    part { spline(mirror(foot)) }
-}
-
-private fun frontFigure() = figure {
-    // Трапеции спереди: непрерывный откос от шеи к плечу, а не оторванное пятно у шеи.
-    sym(Muscle.TRAPS, 155f, listOf(pt(46.6, 25), pt(41, 26.2), pt(35.8, 28), pt(31.8, 30.2), pt(33.8, 31.8), pt(38.8, 31.6), pt(44, 30.4), pt(46.8, 28.4)))
-    sym(Muscle.SIDE_DELTS, 100f, listOf(pt(30, 30.5), pt(25.8, 32.2), pt(23.4, 37.5), pt(23.8, 44), pt(26.5, 43), pt(27.3, 36.5)), fan = pt(24.6, 43.6))
-    sym(Muscle.FRONT_DELTS, 105f, listOf(pt(34, 30), pt(29.5, 31), pt(27.6, 35.5), pt(27.8, 41.5), pt(30, 45), pt(33, 41), pt(34.5, 35.5)), fan = pt(29.6, 44.5))
-    if (buildingFemale) {
-        // Женская грудь — круглее и ниже.
-        sym(Muscle.CHEST, 20f, listOf(pt(49.4, 34), pt(44.5, 32.6), pt(39, 33.4), pt(35.2, 37.6), pt(34.2, 43.6), pt(35.8, 49.6), pt(39.8, 53.6), pt(44.8, 54.4), pt(48.4, 52.6), pt(49.4, 49)), fan = pt(34.6, 40))
-    } else {
-        sym(Muscle.CHEST, 20f, listOf(pt(49.2, 32), pt(44, 30.8), pt(38.5, 31.2), pt(34.8, 34.5), pt(33.6, 40), pt(35.5, 45.5), pt(40, 49), pt(45, 50), pt(49.2, 49)), fan = pt(33.8, 38.5))
-    }
-    sym(Muscle.BICEPS, 95f, listOf(pt(30, 45.5), pt(26.6, 46.4), pt(24.8, 50.5), pt(24.8, 56), pt(25.9, 60.8), pt(28.2, 60.4), pt(29.8, 55), pt(30.6, 49)))
-    sym(Muscle.BRACHIALIS, 98f, listOf(pt(24.2, 49), pt(22.8, 52.5), pt(22.5, 57.5), pt(23.5, 62.2), pt(25.2, 61.8), pt(24.2, 57), pt(24.1, 52.5)))
-    sym(Muscle.FOREARMS, 100f, listOf(pt(26.5, 63.5), pt(22, 64.8), pt(19.3, 72), pt(17.6, 82), pt(17.2, 90), pt(20, 90.8), pt(22.4, 82), pt(25, 73), pt(27, 67.5)))
-    sym(Muscle.BRACHIORADIALIS, 105f, listOf(pt(24.2, 62.8), pt(21.4, 64.4), pt(19.4, 69.5), pt(18.6, 76.5), pt(19.8, 78.6), pt(21.8, 72.8), pt(24, 67.2), pt(25.4, 64.6)))
-    sym(Muscle.OBLIQUES, 55f, listOf(pt(42.8, 52.5), pt(38.5, 51), pt(35.5, 54.5), pt(35.2, 64), pt(36, 76), pt(36.5, 86), pt(39, 92), pt(42.8, 93.5), pt(43.3, 80), pt(43.2, 64)))
-    // У женской фигуры зубчатая ниже — под грудью; пластины идут по косой, как межрёберные дуги.
-    val serratusShift = if (buildingFemale) 3.2 else 0.0
-    sym(Muscle.SERRATUS, 155f, listOf(pt(38.8, 45.4 + serratusShift), pt(36, 46.6 + serratusShift), pt(34.6, 48.8 + serratusShift), pt(35.9, 49.4 + serratusShift), pt(39, 47.4 + serratusShift)))
-    sym(Muscle.SERRATUS, 155f, listOf(pt(39.2, 48.8 + serratusShift), pt(36, 50.2 + serratusShift), pt(34.8, 52.6 + serratusShift), pt(36.2, 53.1 + serratusShift), pt(39.5, 51 + serratusShift)))
-    sym(Muscle.SERRATUS, 155f, listOf(pt(39.6, 52.2 + serratusShift), pt(36.6, 53.8 + serratusShift), pt(35.6, 56.4 + serratusShift), pt(37, 56.8 + serratusShift), pt(39.9, 54.4 + serratusShift)))
-    sym(Muscle.ABS, 0f, listOf(pt(49.3, 51.5), pt(45.2, 51.6), pt(44, 54), pt(44, 58), pt(45, 59.6), pt(49.3, 59.6)))
-    sym(Muscle.ABS, 0f, listOf(pt(49.3, 61.2), pt(45, 61.2), pt(43.9, 63.5), pt(43.9, 68), pt(45, 69.6), pt(49.3, 69.6)))
-    sym(Muscle.ABS, 0f, listOf(pt(49.3, 71.2), pt(45, 71.2), pt(43.9, 73.5), pt(43.9, 78), pt(45, 79.6), pt(49.3, 79.6)))
-    sym(Muscle.ABS, 90f, listOf(pt(49.3, 81.2), pt(45, 81.2), pt(44, 84), pt(44.6, 90), pt(46.8, 95), pt(49.3, 97)))
-    sym(Muscle.QUADS, 85f, listOf(pt(36.5, 104), pt(34, 114), pt(33.8, 126), pt(35.5, 138), pt(38.5, 146), pt(40.5, 140), pt(40.8, 124), pt(39.8, 110)))
-    sym(Muscle.QUADS, 90f, listOf(pt(42.5, 104), pt(40.6, 113), pt(40.8, 127), pt(42, 139), pt(44.5, 143), pt(46.4, 130), pt(46.6, 115), pt(45.5, 107)))
-    // Медиальная головка тянется от середины бедра к колену, а не висит отдельной каплей.
-    sym(Muscle.QUADS, 70f, listOf(pt(47.2, 120), pt(45.2, 130), pt(44, 140), pt(45.4, 148), pt(48.2, 144), pt(49, 130)))
-    sym(Muscle.ADDUCTORS, 70f, listOf(pt(49.4, 104.5), pt(47.2, 108), pt(46.8, 116), pt(47, 125), pt(48.6, 123), pt(49.7, 113)))
-    sym(Muscle.CALVES, 95f, listOf(pt(37.4, 152.5), pt(35.8, 160), pt(36.3, 169.5), pt(38, 175), pt(39.3, 167), pt(39, 157)))
-    sym(Muscle.TIBIALIS, 92f, listOf(pt(41, 151.8), pt(39.6, 156.5), pt(39.7, 166), pt(40.7, 177), pt(42, 181), pt(42.6, 169), pt(42.5, 158), pt(42.2, 153)))
-    sym(Muscle.CALVES, 85f, listOf(pt(45.3, 152), pt(44, 159), pt(44.2, 169), pt(45.4, 174), pt(46.6, 164), pt(46.5, 156)))
-    tendon(listOf(pt(42, 148.6), pt(45.2, 148.6), pt(45.6, 151.6), pt(43.6, 153.6), pt(41.6, 151.6)))
-    tendon(listOf(pt(25, 61.2), pt(26.6, 61.6), pt(25.6, 64.4), pt(24.4, 63.8)))
-    vein(listOf(pt(32.6, 35.5), pt(31.6, 40), pt(30.3, 44.5)))
-    vein(listOf(pt(25.2, 47.5), pt(24.2, 52), pt(24, 57), pt(24.4, 61.5), pt(23.6, 65)))
-    vein(listOf(pt(23.6, 65), pt(21.8, 71), pt(20.2, 78), pt(19, 85), pt(18.4, 89.5)))
-    vein(listOf(pt(21.8, 71), pt(23.6, 76), pt(23, 82), pt(21.6, 88)))
-    vein(listOf(pt(43.2, 84), pt(43.6, 89), pt(44.8, 94), pt(46.6, 100)))
-    // Ключицы, грудино-ключично-сосцевидные, грудина, пупок и складка над коленом — мелкие детали поверх.
-    crease(listOf(pt(46.6, 27.6), pt(42, 28.4), pt(37.6, 29.8)))
-    crease(listOf(pt(47.6, 20.4), pt(46.8, 23.6), pt(48.4, 26.6)))
-    // Складка под грудью.
-    if (buildingFemale) crease(listOf(pt(36.2, 50.6), pt(39.8, 54.6), pt(44.8, 55.4), pt(48.6, 53.6)))
-    crease(listOf(pt(50, 33), pt(50, 47.5)), symmetric = false)
-    crease(listOf(pt(49.6, 87.2), pt(50, 88.2), pt(50.4, 87.2)), symmetric = false)
-    crease(listOf(pt(41.5, 145.6), pt(43.8, 146.6), pt(46, 145.8)))
-}
-
-private fun backFigure() = figure {
-    center(Muscle.TRAPS, 90f, listOf(pt(50, 21), pt(46.5, 24.5), pt(41, 28), pt(34.5, 30.5), pt(39, 33), pt(44, 38), pt(46.5, 46), pt(50, 57), pt(53.5, 46), pt(56, 38), pt(61, 33), pt(65.5, 30.5), pt(59, 28), pt(53.5, 24.5)))
-    sym(Muscle.SIDE_DELTS, 100f, listOf(pt(30, 30.5), pt(25.8, 32.2), pt(23.4, 37.5), pt(23.8, 44), pt(26.5, 43), pt(27.3, 36.5)), fan = pt(24.6, 43.6))
-    sym(Muscle.REAR_DELTS, 70f, listOf(pt(34.5, 31), pt(29.8, 32), pt(27.8, 36.5), pt(28.4, 41.8), pt(31.5, 41), pt(34.6, 36.5)), fan = pt(28.8, 41.5))
-    sym(Muscle.TRICEPS, 92f, listOf(pt(30.6, 43), pt(26, 44), pt(23, 49.5), pt(22.6, 56), pt(24.4, 62), pt(28, 61), pt(29.6, 55), pt(30.8, 48)))
-    sym(Muscle.FOREARMS, 100f, listOf(pt(26.5, 63.5), pt(22, 64.8), pt(19.3, 72), pt(17.6, 82), pt(17.2, 90), pt(20, 90.8), pt(22.4, 82), pt(25, 73), pt(27, 67.5)))
-    sym(Muscle.INFRASPINATUS, 20f, listOf(pt(39.4, 33.8), pt(36, 33.6), pt(34, 35.6), pt(34.6, 38.8), pt(37.6, 40.6), pt(41.8, 41.4), pt(45.2, 41.8), pt(43.2, 38.2)), fan = pt(34.6, 35.4))
-    sym(Muscle.TERES_MAJOR, 160f, listOf(pt(34.4, 39.8), pt(31.8, 41.2), pt(31.2, 44), pt(32.8, 45.4), pt(35.8, 43.8), pt(37, 41.6)))
-    sym(Muscle.LATS, 60f, listOf(pt(46.6, 43), pt(43.6, 42.2), pt(39.4, 42.6), pt(36.8, 44.2), pt(33.6, 46.6), pt(32.8, 51), pt(34.5, 60), pt(37.5, 70), pt(41.2, 79), pt(44.8, 85), pt(45, 72), pt(45.6, 58), pt(46.4, 49)), fan = pt(33.8, 46))
-    // Ягодицы начинаются от гребня таза (чуть ниже поясницы), под ними — ягодичная складка.
-    sym(Muscle.LOWER_BACK, 90f, listOf(pt(49.3, 58), pt(47, 60), pt(46.3, 70), pt(46.1, 79), pt(46.8, 86), pt(49.3, 89.5)))
-    sym(Muscle.GLUTES, 30f, listOf(pt(49.2, 91), pt(43.8, 89.6), pt(38.2, 91.4), pt(34.6, 97), pt(34.6, 105), pt(37.8, 111.6), pt(43.6, 114.4), pt(49.2, 112.6)), fan = pt(35, 102))
-    sym(Muscle.HAMSTRINGS, 95f, listOf(pt(37, 115.4), pt(34.4, 124), pt(34.6, 137), pt(37.5, 147), pt(41, 148.5), pt(42, 135), pt(41.6, 123), pt(40.2, 116.2)))
-    sym(Muscle.HAMSTRINGS, 85f, listOf(pt(43.4, 116.4), pt(42.6, 125), pt(42.8, 140), pt(44.3, 148.5), pt(47, 146.5), pt(48.3, 133), pt(48.2, 121), pt(46.4, 115.6)))
-    sym(Muscle.CALVES, 95f, listOf(pt(39.5, 150.5), pt(36.2, 155), pt(35.6, 164), pt(37.6, 173), pt(40.6, 176), pt(41.6, 164), pt(41.2, 154)))
-    sym(Muscle.CALVES, 85f, listOf(pt(43.4, 150.5), pt(42.2, 155), pt(42.4, 166), pt(43.8, 176.5), pt(46.6, 172), pt(47, 161), pt(46.2, 153)))
-    tendon(listOf(pt(40.4, 175), pt(42.6, 175), pt(42.4, 186), pt(41.6, 189), pt(40.6, 186)))
-    tendon(listOf(pt(24.4, 60.4), pt(28, 60.6), pt(27, 63.4), pt(25, 63.4)))
-    tendonLine(listOf(pt(37.6, 147.5), pt(37.2, 151.5)))
-    tendonLine(listOf(pt(46.4, 147.5), pt(46.8, 151.5)))
-    vein(listOf(pt(39, 156), pt(38.3, 162), pt(38.6, 168), pt(39.6, 173)))
-    vein(listOf(pt(44.6, 157), pt(45, 163), pt(44.6, 169)))
-    vein(listOf(pt(20.4, 74), pt(19.4, 81), pt(18.6, 88)))
-    // Позвоночник и подколенная складка.
-    crease(listOf(pt(50, 58), pt(50, 89)), symmetric = false)
-    crease(listOf(pt(37.4, 113.4), pt(42.6, 115.6), pt(47.6, 114.6)))
-    crease(listOf(pt(38.4, 149), pt(42, 149.8), pt(45.6, 149)))
-}
-
-private val SILHOUETTE by lazy(FIGURE_LOCK) { silhouette() }
-private val FRONT by lazy(FIGURE_LOCK) { frontFigure() }
-private val BACK by lazy(FIGURE_LOCK) { backFigure() }
-private val SILHOUETTE_F by lazy(FIGURE_LOCK) { female { silhouette() } }
-private val FRONT_F by lazy(FIGURE_LOCK) { female { frontFigure() } }
-private val BACK_F by lazy(FIGURE_LOCK) { female { backFigure() } }
-
-/** Волосы: спереди — за головой (видны по бокам и у шеи), сзади — поверх затылка. */
-private val HAIR_FRONT by lazy(FIGURE_LOCK) {
-    female {
-        APath().apply {
-            // Длинные волосы до плеч: за головой и шеей видны по бокам лица и над плечами.
-            spline(listOf(pt(50, 2), pt(43.5, 3.8), pt(40.4, 9.5), pt(39.6, 17), pt(38.6, 24), pt(38.4, 29.5), pt(41.4, 31.2), pt(44, 28.6), pt(46, 24.6), pt(50, 23.6), pt(54, 24.6), pt(56, 28.6), pt(58.6, 31.2), pt(61.6, 29.5), pt(61.4, 24), pt(60.4, 17), pt(59.6, 9.5), pt(56.5, 3.8)))
-            oval(50f, 3.6f, 3.4f, 2.8f) // пучок
-        }
-    }
-}
-private val HAIR_BACK by lazy(FIGURE_LOCK) {
-    female {
-        APath().apply {
-            spline(listOf(pt(50, 2), pt(43.6, 3.8), pt(40.8, 10), pt(40.6, 17), pt(41.4, 22.4), pt(44, 25), pt(47.4, 24.6), pt(50, 23.2), pt(52.6, 24.6), pt(56, 25), pt(58.6, 22.4), pt(59.4, 17), pt(59.2, 10), pt(56.4, 3.8)))
-            oval(50f, 3.2f, 3.6f, 3f)
-        }
+    fun crease(vararg xy: Number, mirror: Boolean = true) {
+        val side = points(xy)
+        creases.openSpline(side)
+        if (mirror) creases.openSpline(side.map { PointF(100f - it.x, it.y) })
     }
 }
 
-/** Последние построенные фигуры с обхватами: на карточке их две («было» и «стало»), перестраивать каждый кадр незачем. */
-private class ShapedFront(val silhouette: List<APath>, val figure: Figure)
+private fun buildFigure(back: Boolean, female: Boolean, shape: BodyShape? = null) =
+    FigureBuilder(Projection(female, shape)).apply { anatomy(back) }
 
-private val SHAPED_CACHE = object : LinkedHashMap<Pair<BodyShape, Boolean>, ShapedFront>(8, 0.75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<BodyShape, Boolean>, ShapedFront>?) = size > 4
+private val FRONT by lazy { buildFigure(false, false) }
+private val BACK by lazy { buildFigure(true, false) }
+private val FRONT_F by lazy { buildFigure(false, true) }
+private val BACK_F by lazy { buildFigure(true, true) }
+
+private val shapedCache = object : LinkedHashMap<Pair<BodyShape, Boolean>, FigureBuilder>(8, .75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<BodyShape, Boolean>, FigureBuilder>?) =
+        size > 4
 }
 
-private fun shapedFront(shape: BodyShape, female: Boolean): ShapedFront = synchronized(FIGURE_LOCK) {
-    SHAPED_CACHE.getOrPut(shape to female) {
-        shaped(shape) {
-            if (female) female { ShapedFront(silhouette(), frontFigure()) } else ShapedFront(silhouette(), frontFigure())
-        }
+private fun figureOf(back: Boolean, female: Boolean, shape: BodyShape? = null) = when {
+    !back && shape != null && shape != BodyShape() -> synchronized(shapedCache) {
+        shapedCache.getOrPut(shape to female) { buildFigure(false, female, shape) }
     }
-}
-
-private fun figureOf(back: Boolean, female: Boolean = false) = when {
     female && back -> BACK_F
     female -> FRONT_F
     back -> BACK
     else -> FRONT
 }
 
-/** Мышцы, видимые на схеме спереди и сзади. */
 val FRONT_MUSCLES: Set<Muscle> get() = FRONT.muscles.keys
 val BACK_MUSCLES: Set<Muscle> get() = BACK.muscles.keys
 
-/** Мышца под точкой ([x], [y]) в координатах схемы 100×200 или null. Верхние слои проверяются первыми. */
-fun muscleAt(back: Boolean, x: Float, y: Float, female: Boolean = false): Muscle? {
-    // Region работает с целыми координатами — увеличиваем схему в 10 раз для точности.
-    val zoom = Matrix().apply { setScale(10f, 10f) }
-    val clip = Region(0, 0, 1000, 2000)
-    return figureOf(back, female).muscles.entries.reversed().firstOrNull { (_, shapes) ->
-        shapes.any { s ->
-            val scaled = APath(s.path).apply { transform(zoom) }
-            Region().apply { setPath(scaled, clip) }.contains((x * 10).toInt(), (y * 10).toInt())
-        }
-    }?.key
+/** При увеличении показываем обе стороны тела, а для руки приближаем один пучок целиком. */
+internal fun zoomFocus(back: Boolean, female: Boolean, muscle: Muscle?): Offset {
+    val bounds = figureOf(back, female).muscles[muscle]
+        ?.filter { it.bounds.centerX() <= 50f }
+        ?.maxByOrNull { it.bounds.width() * it.bounds.height() }?.bounds
+        ?: return Offset(50f, 55f)
+    val x = if (bounds.centerX() < 31f) bounds.centerX() else 50f
+    return Offset(x, bounds.centerY().coerceIn(55f, 145f))
 }
 
-private const val FIBER_WIDTH = 0.26f
-private const val GAP_WIDTH = 0.7f
-private const val OUTLINE_WIDTH = 1.1f
-private const val SELECTED_WIDTH = 1.2f
-private const val TENDON_LINE_WIDTH = 0.9f
-private const val VEIN_WIDTH = 0.55f
-private const val VEIN_HIGHLIGHT_WIDTH = 0.2f
-private const val RIM_WIDTH = 1.5f
-private const val CREASE_WIDTH = 0.35f
-private val FiberColor = Color.Black.copy(alpha = 0.1f).toArgb()
-private val HairColor = Color(0xFF6D4C41)
-private val RimColor = Color.Black.copy(alpha = 0.13f).toArgb()
-private val CreaseColor = Color.Black.copy(alpha = 0.16f).toArgb()
-private val VeinColor = Color(0xFF3C2F5A).copy(alpha = 0.42f).toArgb()
-private val VeinHighlight = Color.White.copy(alpha = 0.35f).toArgb()
+/** Проверяем в обратном порядке отрисовки, чтобы мышца на переднем плане получала нажатие. */
+fun muscleAt(back: Boolean, x: Float, y: Float, female: Boolean = false): Muscle? {
+    if (x !in 0f..100f || y !in 0f..200f) return null
+    val figure = figureOf(back, female)
+    val px = (x * HIT_SCALE).toInt()
+    val py = (y * HIT_SCALE).toInt()
+    if (!figure.bodyArea.contains(px, py)) return null
+    return figure.muscles.entries.reversed().firstOrNull { (_, parts) ->
+        parts.any { it.bounds.contains(x, y) && it.area.contains(px, py) }
+    }?.key
+}
 
 private fun strokePaint(color: Int, width: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     style = Paint.Style.STROKE
@@ -573,7 +324,7 @@ private fun strokePaint(color: Int, width: Float) = Paint(Paint.ANTI_ALIAS_FLAG)
     this.color = color
 }
 
-/** Рисует фигуру в координатах 100×200 (масштаб задаёт вызывающий). */
+/** Общий рисунок для Compose, замеров, карточки недели и виджета. */
 private fun Canvas.drawFigure(
     back: Boolean,
     colorOf: (Muscle) -> Int,
@@ -584,91 +335,74 @@ private fun Canvas.drawFigure(
     female: Boolean = false,
     shape: BodyShape? = null,
 ) {
-    val custom = shape?.takeIf { !back && it != BodyShape() }?.let { shapedFront(it, female) }
-    val figure = custom?.figure ?: figureOf(back, female)
-    val silhouette = custom?.silhouette ?: if (female) SILHOUETTE_F else SILHOUETTE
+    val figure = figureOf(back, female, shape)
+    val base = Color(bodyColor)
+    val dark = base.luminance() < .32f
+    val ink = if (dark) Color(0xFFB4C7E0) else Color(0xFF334861)
+    val outline = lerp(base, ink, .42f).toArgb()
     val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    // Волосы — тёплого каштанового оттенка поверх цвета тела, чтобы подходили и к светлой, и к тёмной теме.
-    val hair = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = lerp(Color(bodyColor), HairColor, 0.55f).toArgb() }
-    if (female && !back) drawPath(HAIR_FRONT, hair)
-    // Контур: обводка под заливкой видна только снаружи силуэта.
-    val outline = strokePaint(lerp(Color(bodyColor), Color.Black, 0.1f).toArgb(), OUTLINE_WIDTH)
-    silhouette.forEach { drawPath(it, outline) }
-    // Тело чуть светлее сверху, будто освещено сверху.
+    val line = strokePaint(outline, .66f)
+    drawPath(figure.silhouette, line)
     fill.shader = LinearGradient(
         0f, 0f, 0f, 200f,
-        lerp(Color(bodyColor), Color.White, 0.12f).toArgb(),
-        lerp(Color(bodyColor), Color.Black, 0.06f).toArgb(),
+        lerp(base, Color.White, .12f).toArgb(),
+        lerp(base, Color(0xFF364D66), .07f).toArgb(),
         Shader.TileMode.CLAMP,
     )
-    silhouette.forEach { drawPath(it, fill) }
+    drawPath(figure.silhouette, fill)
     fill.shader = null
-    if (female && back) drawPath(HAIR_BACK, hair)
+    if (female) {
+        fill.color = lerp(base, Color(0xFF394155), .72f).toArgb()
+        drawPath(figure.hairline, fill)
+        drawPath(figure.hairline, line)
+    }
+    save()
+    clipPath(figure.silhouette)
+    fill.color = lerp(base, Color.White, if (dark) .20f else .62f).toArgb()
+    drawPath(figure.tendons, fill)
 
-    // Сухожилия — светлее тела; мышцы ложатся поверх.
-    val tendonColor = lerp(Color(bodyColor), Color.White, 0.6f).toArgb()
-    fill.color = tendonColor
-    figure.tendons.forEach { drawPath(it, fill) }
-    val tendonLine = strokePaint(tendonColor, TENDON_LINE_WIDTH)
-    figure.tendonLines.forEach { drawPath(it, tendonLine) }
-
-    val fiber = strokePaint(FiberColor, FIBER_WIDTH)
-    val gap = strokePaint(gapColor, GAP_WIDTH)
-    val rim = strokePaint(RimColor, RIM_WIDTH)
-    figure.muscles.forEach { (muscle, shapes) ->
+    val groove = strokePaint(gapColor, .5f)
+    val edge = strokePaint(0x240A233E, 1.15f)
+    val fiber = strokePaint(0x24091F35, .19f)
+    val fan = strokePaint(Color.White.toArgb(), .2f)
+    val shine = strokePaint(0x30FFFFFF, .16f)
+    figure.muscles.forEach { (muscle, parts) ->
         val color = colorOf(muscle)
-        shapes.forEach { s ->
-            fill.shader = null
+        parts.forEach { part ->
             fill.color = color
-            drawPath(s.path, fill)
+            drawPath(part.path, fill)
+            fill.shader = part.light
+            drawPath(part.path, fill)
+            fill.shader = null
             save()
-            clipPath(s.path)
-            fill.shader = s.shade
-            drawRect(s.bounds, fill)
-            drawPath(s.fibers, fiber)
-            // Тень по краю внутри мышцы: обводка, обрезанная контуром, видна только изнутри.
-            drawPath(s.path, rim)
+            clipPath(part.path)
+            drawPath(part.path, edge)
+            if (part.fanLight == null) {
+                drawPath(part.fibers, fiber)
+                translate(-.19f, -.13f)
+                drawPath(part.fibers, shine)
+            } else {
+                fan.shader = part.fanLight
+                drawPath(part.fibers, fan)
+            }
             restore()
-            drawPath(s.path, gap)
+            drawPath(part.path, groove)
         }
     }
-    fill.shader = null
+    restore()
+    fill.color = 0x280F273F
+    drawPath(figure.shadows, fill)
+    drawPath(figure.creases, strokePaint(if (dark) 0x80526580.toInt() else 0x66405974, .38f))
+    drawPath(figure.highlights, strokePaint(0x77FFFFFF, .4f))
 
-    val vein = strokePaint(VeinColor, VEIN_WIDTH)
-    val veinLight = strokePaint(VeinHighlight, VEIN_HIGHLIGHT_WIDTH)
-    figure.veins.forEach { v ->
-        drawPath(v, vein)
-        save()
-        translate(-0.15f, -0.15f)
-        drawPath(v, veinLight)
-        restore()
+    // Светлая прослойка отделяет контур даже от близкого по тону цвета нагрузки.
+    selected?.let { muscle ->
+        val halo = strokePaint(gapColor, 1.38f)
+        val accent = strokePaint(selectedColor, .65f)
+        val parts = figure.muscles[muscle].orEmpty()
+        parts.forEach { drawPath(it.path, halo) }
+        parts.forEach { drawPath(it.path, accent) }
     }
-
-    val crease = strokePaint(CreaseColor, CREASE_WIDTH)
-    figure.creases.forEach { drawPath(it, crease) }
-
-    selected?.let { m ->
-        val stroke = strokePaint(selectedColor, SELECTED_WIDTH)
-        figure.muscles[m]?.forEach { drawPath(it.path, stroke) }
-    }
-}
-
-/**
- * Линия замера на фигуре спереди в координатах схемы 100×200: плечо, предплечье, бедро и икра —
- * на левой (по экрану) руке и ноге, грудь, талия и ягодицы — поперёк корпуса. Для женской фигуры — в её пропорциях.
- */
-fun measurementLine(part: MeasurementPart, female: Boolean, shape: BodyShape? = null): Pair<PointF, PointF> = synchronized(FIGURE_LOCK) {
-    fun line() = when (part) {
-        MeasurementPart.BICEPS -> pt(21.6, 53) to pt(30.2, 53) // внутренний край — ещё рука, не корпус
-        MeasurementPart.FOREARM -> pt(18.8, 70) to pt(26.8, 70)
-        MeasurementPart.CHEST -> pt(31.2, 41) to pt(68.8, 41)
-        MeasurementPart.WAIST -> pt(35, 74) to pt(65, 74)
-        MeasurementPart.HIPS -> pt(33.6, 97) to pt(66.4, 97)
-        MeasurementPart.THIGH -> pt(33.3, 117) to pt(49.4, 117)
-        MeasurementPart.CALF -> pt(35.1, 161) to pt(46.4, 161)
-    }
-    fun build() = if (female) female { line() } else line()
-    if (shape != null) shaped(shape) { build() } else build()
 }
 
 /** Фигура спереди на холсте 100×200 (масштаб задаёт вызывающий) — для схемы замеров; [shape] — обхваты. */
@@ -687,7 +421,7 @@ val LocalFemaleBody = staticCompositionLocalOf { false }
  * [selected] обводится [selectedColor]; [onTap] — нажатие на мышцу.
  */
 @Composable
-fun BodyFigure(
+internal fun BodyFigure(
     back: Boolean,
     colorOf: (Muscle) -> Color,
     bodyColor: Color,
@@ -697,19 +431,34 @@ fun BodyFigure(
     selectedColor: Color = Color.Black,
     onTap: ((Muscle) -> Unit)? = null,
     female: Boolean = LocalFemaleBody.current,
+    zoom: BodyZoom? = null,
 ) {
-    val tap = if (onTap == null) Modifier else Modifier.pointerInput(back, onTap, female) {
-        detectTapGestures { offset ->
-            val scale = size.width / 100f
-            muscleAt(back, offset.x / scale, offset.y / scale, female)?.let(onTap)
+    val latestTap by rememberUpdatedState(onTap)
+    val input = if (onTap == null) Modifier else {
+        val label = stringResource(if (back) R.string.muscles_back else R.string.muscles_front)
+        val visible = if (back) BACK_MUSCLES else FRONT_MUSCLES
+        val current = selected?.takeIf { it in visible }?.let { muscleName(it) }
+        val actions = Muscle.displayOrder.filter { it in visible }.map { muscle ->
+            CustomAccessibilityAction(muscleName(muscle)) { latestTap?.invoke(muscle); true }
+        }
+        Modifier.figureInput(back, female, zoom) { latestTap?.invoke(it) }.semantics {
+            contentDescription = label
+            if (current != null) stateDescription = current
+            customActions = actions
         }
     }
-    Canvas(modifier.aspectRatio(0.5f).then(tap)) {
-        val scale = size.width / 100f
+    val frame = if (zoom == null) modifier.aspectRatio(.5f) else modifier
+    Canvas(frame.clipToBounds().then(input)) {
+        val viewport = FigureViewport(size.width, size.height)
         drawIntoCanvas { c ->
             val canvas = c.nativeCanvas
             canvas.save()
-            canvas.scale(scale, scale)
+            canvas.translate(viewport.origin.x, viewport.origin.y)
+            canvas.scale(viewport.unit, viewport.unit)
+            if (zoom != null) {
+                canvas.translate(zoom.offset.x, zoom.offset.y)
+                canvas.scale(zoom.scale, zoom.scale)
+            }
             canvas.drawFigure(
                 back = back,
                 colorOf = { colorOf(it).toArgb() },

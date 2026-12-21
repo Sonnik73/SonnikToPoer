@@ -1,5 +1,10 @@
 # What's new in SonnikToPower
 
+## 1.62
+- Redrawn front and back views show individual muscle heads, tendons and joints
+- Open the full-screen map. Double-tap an area or pinch out to zoom, then select a muscle to check recovery or weekly volume
+- Select muscles by name using TalkBack actions. Updated illustrations in measurements, the widget and the weekly summary
+
 ## 1.61
 - Open the calendar in History to select a day and compare the current month with the same portion of last month
 - Set goals for monthly workouts, exercise results, body weight and measurements. Your backups now include goals

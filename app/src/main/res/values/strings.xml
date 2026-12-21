@@ -622,7 +622,10 @@
     <string name="widget_watch_preview_stress">27</string>
     <string name="widget_watch_preview_battery">31</string>
     <string name="widget_watch_preview_hrv">45 ms</string>
-    <string name="volume_sets_week">%d working sets in 7 days</string>
+    <plurals name="volume_sets_week">
+        <item quantity="one">%d working set in 7 days</item>
+        <item quantity="other">%d working sets in 7 days</item>
+    </plurals>
     <string name="muscle_never">not trained yet</string>
     <string name="muscle_ready_in">ready in %s</string>
     <string name="muscles_tap_hint">Tap a muscle to see its status</string>
@@ -895,4 +898,8 @@
     <string name="goal_seconds">Time, seconds</string>
     <string name="measure_goals">Measurement goals</string>
     <string name="measure_goals_close">Hide goals</string>
+    <string name="map_expand">Expand muscle map</string>
+    <string name="map_zoom">Zoom in 2×</string>
+    <string name="map_reset">Show full body</string>
+    <string name="map_gestures">Double-tap an area or pinch out to zoom in.</string>
 </resources>

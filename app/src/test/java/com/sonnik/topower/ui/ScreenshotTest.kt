@@ -14,6 +14,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -27,6 +30,11 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.click
+import androidx.compose.ui.geometry.Offset
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sonnik.topower.MainActivity
@@ -71,7 +79,7 @@ import java.time.LocalDate
 
 /**
  * Снимает скриншоты основных экранов с тестовыми данными в app/build/screenshots —
- * чтобы видеть интерфейс без телефона. Не проверяет, а только сохраняет картинки.
+ * чтобы видеть интерфейс без телефона. Проверяет сценарии и по запросу сохраняет картинки.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -194,7 +202,11 @@ class ScreenshotTest {
         shoot("catalog-$locale-03") {
             waitText(label(R.string.muscles_train_now).substringBefore("%"), substring = true)
             waitText(resume)
+            // Убираем из кадра край предыдущей карточки, оставшийся в верхнем отступе списка.
+            listWith(resume).performScrollToKey("muscles")
+                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 8f * compose.density.density) }
         }
+        listWith(label(R.string.muscles_tap_hint)).performScrollToKey("workout-actions")
         click(resume)
         shoot("catalog-$locale-01") {
             waitText(press)
@@ -275,6 +287,77 @@ class ScreenshotTest {
         waitText("Рекорд", substring = true)
         ApplicationProvider.getApplicationContext<SonnikApp>().restTimer.start("press", "Жим гантелей лёжа", 90)
         waitText("Отдых · Жим гантелей лёжа")
+    }
+
+    @Test fun muscleMapFrontAndZoom() {
+        waitText("Можно тренировать", substring = true)
+        compose.onAllNodesWithContentDescription("Увеличить схему мышц")[0].performClick()
+        waitText("2×")
+        shoot("58-muscle-front") {
+            compose.onAllNodesWithContentDescription("Спереди").onLast().performTouchInput {
+                click(Offset(width * .43f, height * .21f))
+            }
+            compose.mainClock.advanceTimeBy(500)
+            waitText("Грудь —", substring = true)
+        }
+        shoot("59-muscle-zoom") {
+            compose.onAllNodesWithContentDescription("Увеличить вдвое").onLast().performClick()
+            waitText("1×")
+            // В тех же экранных координатах после увеличения находится другая мышца.
+            compose.onAllNodesWithContentDescription("Спереди").onLast().performTouchInput {
+                click(Offset(width * .44f, height * .60f))
+            }
+            compose.mainClock.advanceTimeBy(500)
+            waitText("Пресс —", substring = true)
+        }
+        compose.onAllNodesWithContentDescription("Показать всё тело").onLast().performClick()
+        waitText("2×")
+        compose.onAllNodesWithContentDescription("Закрыть").onLast().performClick()
+        waitText("Пресс —", substring = true)
+    }
+
+    @Test
+    @Config(qualifiers = "ru-w780dp-h360dp-land-xhdpi")
+    fun muscleMapLandscapeGestures() {
+        waitText("Продолжить")
+        listWith("Продолжить").performScrollToKey("muscles")
+        compose.onAllNodesWithContentDescription("Увеличить схему мышц")[0].performClick()
+        waitText("2×")
+        compose.onAllNodesWithText("Сзади").onLast().performClick()
+        val chart = compose.onAllNodesWithContentDescription("Сзади").onLast()
+        chart.performTouchInput { doubleClick(center) }
+        waitText("1×")
+        chart.performTouchInput { swipeUp() }
+        shoot("61-muscle-landscape") {
+            // После сдвига до нижнего края икра (39, 164) на 22 единицы левее центра и на 128 ниже верха.
+            chart.performTouchInput {
+                click(Offset(centerX - height * .11f, height * .64f))
+            }
+            compose.mainClock.advanceTimeBy(500)
+            waitText("Икры — тренировок пока нет")
+        }
+        compose.onAllNodesWithContentDescription("Показать всё тело").onLast().performClick()
+        waitText("2×")
+        chart.performTouchInput {
+            val small = Offset(0f, height * .09f)
+            val large = Offset(0f, height * .28f)
+            pinch(center - small, center + small, center - large, center + large)
+        }
+        waitText("1×")
+    }
+
+    @Test fun muscleMapBackInDarkMode() = shoot("60-muscle-back") {
+        theme(ThemePalette.STEEL, ThemeMode.DARK)
+        ApplicationProvider.getApplicationContext<SonnikApp>().settings.setFemaleBody(true)
+        waitText("Можно тренировать", substring = true)
+        click("Объём за 7 дней")
+        compose.onAllNodesWithContentDescription("Увеличить схему мышц")[0].performClick()
+        waitText("2×")
+        compose.onAllNodesWithText("Сзади").onLast().performClick()
+        val chart = compose.onAllNodesWithContentDescription("Сзади").onLast()
+        val actions = chart.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnIdle { assertTrue(actions.first { it.label == "Широчайшие" }.action()) }
+        waitText("Широчайшие — 7 рабочих подходов за 7 дней")
     }
 
     @Test fun muscleGuide() = shoot("11-muscle-guide") {
@@ -407,7 +490,7 @@ class ScreenshotTest {
         waitText("Динамика")
         val chart = compose.onAllNodesWithContentDescription("График данных")[0]
         val before = chart.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
-        val actions = chart.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
+        val actions = chart.fetchSemanticsNode().config[SemanticsActions.CustomActions]
         compose.runOnIdle { assertTrue(actions.first { it.label == "Предыдущее значение" }.action()) }
         compose.waitForIdle()
         assertTrue(before != chart.fetchSemanticsNode().config[SemanticsProperties.StateDescription])

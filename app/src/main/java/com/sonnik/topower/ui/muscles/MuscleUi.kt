@@ -48,6 +48,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -344,6 +346,12 @@ fun MuscleStatusCard(modifier: Modifier = Modifier) {
 
     var guide by rememberSaveable { mutableStateOf(false) }
     if (guide) MuscleGuideDialog(onDismiss = { guide = false })
+    var enlarged by rememberSaveable { mutableStateOf(false) }
+    if (enlarged) {
+        MuscleMapDialog(
+            volumeMode, selected, colorOf, onSelect = { selected = it }, dismiss = { enlarged = false },
+        ) { m -> SelectedMuscleInfo(m, statuses[m], volume[m] ?: 0, volumeMode, now) }
+    }
 
     SectionCard(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -352,6 +360,12 @@ fun MuscleStatusCard(modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
+            IconButton(onClick = { enlarged = true }) {
+                Icon(
+                    painterResource(R.drawable.ic_expand_map), stringResource(R.string.map_expand),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             MuscleGuideButton { guide = true }
         }
         val settings = LocalAppSettings.current
@@ -467,7 +481,7 @@ fun MuscleStatusCard(modifier: Modifier = Modifier) {
 @Composable
 private fun SelectedMuscleInfo(muscle: Muscle, status: MuscleStatus?, sets: Int, volumeMode: Boolean, now: Long) {
     val detail = when {
-        volumeMode -> stringResource(R.string.volume_sets_week, sets)
+        volumeMode -> pluralStringResource(R.plurals.volume_sets_week, sets, sets)
         status == null -> stringResource(R.string.muscle_never)
         else -> when (status.state(now)) {
             MuscleState.RECOVERING -> stringResource(R.string.muscle_ready_in, formatCountdown((status.readyAt ?: now) - now))
