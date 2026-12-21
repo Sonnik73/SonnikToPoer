@@ -35,6 +35,7 @@ import com.sonnik.topower.ui.LocalAppSettings
 import com.sonnik.topower.ui.common.NumberField
 import com.sonnik.topower.ui.common.SectionCard
 import com.sonnik.topower.ui.common.formatDateTime
+import com.sonnik.topower.ui.common.CardHeading
 import kotlinx.coroutines.launch
 
 /**
@@ -54,7 +55,7 @@ fun GarminSettings() {
     val failedText = stringResource(R.string.garmin_sync_failed)
 
     SectionCard {
-        Text(stringResource(R.string.garmin_title), style = MaterialTheme.typography.titleMedium)
+        CardHeading(stringResource(R.string.garmin_title))
         Text(stringResource(R.string.garmin_description), style = MaterialTheme.typography.bodyMedium)
         if (!state.connected) {
             OutlinedButton(onClick = { enteringKey = true }, modifier = Modifier.fillMaxWidth()) {

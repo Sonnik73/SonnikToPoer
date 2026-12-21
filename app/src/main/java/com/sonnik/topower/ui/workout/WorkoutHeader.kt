@@ -43,6 +43,7 @@ import com.sonnik.topower.domain.weekStart
 import com.sonnik.topower.domain.weekStreak
 import com.sonnik.topower.ui.common.SectionCard
 import com.sonnik.topower.ui.common.formatDateTime
+import com.sonnik.topower.ui.common.CardHeading
 import com.sonnik.topower.ui.muscles.rememberNow
 import com.sonnik.topower.ui.theme.isAppInDarkTheme
 import java.time.Instant
@@ -152,7 +153,7 @@ private fun sessionDetails(session: ActiveWorkout): String =
 @Composable
 internal fun OtherWorkout(workout: ActiveWorkout, onContinue: () -> Unit, onDiscard: () -> Unit) {
     SectionCard {
-        Text(workout.exerciseName ?: stringResource(R.string.new_session), style = MaterialTheme.typography.titleMedium)
+        CardHeading(workout.exerciseName ?: stringResource(R.string.new_session))
         Text(sessionDetails(workout), style = MaterialTheme.typography.bodyMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = onContinue) { Text(stringResource(R.string.continue_workout)) }

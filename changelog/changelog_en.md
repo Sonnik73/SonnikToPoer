@@ -1,5 +1,10 @@
 # What's new in SonnikToPower
 
+## 1.63
+- Statistics now has separate overview and exercise tabs. The health tab appears when watch data is available. Tap a metric to switch charts
+- Search exercises by name and open a chart for the same period you selected in Statistics
+- Workout cards show your previous result and target on separate lines. History, measurements, exercise and equipment lists, and settings have clearer layouts
+
 ## 1.62
 - Redrawn front and back views show individual muscle heads, tendons and joints
 - Open the full-screen map. Double-tap an area or pinch out to zoom, then select a muscle to check recovery or weekly volume

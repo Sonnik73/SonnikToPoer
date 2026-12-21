@@ -132,7 +132,7 @@
     <string name="exercises_and_sets">Exercises: %1$d · Sets: %2$d</string>
 
     <!-- Stats -->
-    <string name="stats_overview">Overview</string>
+    <string name="stats_overview">Workout summary</string>
     <string name="stat_total_workouts">Workouts</string>
     <string name="stat_avg_per_week">Per week</string>
     <string name="stat_watch_data">Watch data</string>
@@ -148,6 +148,7 @@
     <string name="stat_workouts">Workouts</string>
     <string name="stat_sets">Sets</string>
     <string name="stat_start">Start</string>
+    <string name="stat_best_date">Best result date</string>
     <string name="stat_max">Best</string>
     <string name="stat_last">Last</string>
     <string name="stat_gain">Gain</string>
@@ -902,4 +903,13 @@
     <string name="map_zoom">Zoom in 2×</string>
     <string name="map_reset">Show full body</string>
     <string name="map_gestures">Double-tap an area or pinch out to zoom in.</string>
+    <string name="stats_tab_overview">Overview</string>
+    <string name="stats_tab_health">Health</string>
+    <string name="stats_compare">Compared with the previous period</string>
+    <string name="stats_averages">Daily averages</string>
+    <string name="stats_choose_chart">Daily averages · choose a chart</string>
+    <string name="stats_no_health">No data for this period</string>
+    <string name="stats_twelve_weeks">Last 12 weeks</string>
+    <string name="stats_no_sets">No working sets in this period</string>
+    <string name="stats_search">Search exercises</string>
 </resources>

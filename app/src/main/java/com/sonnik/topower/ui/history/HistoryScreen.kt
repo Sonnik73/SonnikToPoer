@@ -2,7 +2,6 @@ package com.sonnik.topower.ui.history
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import com.sonnik.topower.ui.common.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,6 +25,8 @@ import java.time.YearMonth
 import java.time.ZoneId
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,9 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +47,8 @@ import com.sonnik.topower.ui.common.AppIcons
 import com.sonnik.topower.ui.common.EmptyState
 import com.sonnik.topower.ui.common.ScreenScaffold
 import com.sonnik.topower.ui.common.formatDayDateTime
+import com.sonnik.topower.ui.common.CardGap
+import com.sonnik.topower.ui.common.CardHeading
 import com.sonnik.topower.ui.workout.watchSummary
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -110,7 +109,7 @@ fun HistoryScreen(openWorkout: (String) -> Unit) {
                     .padding(padding),
                 state = if (calendar) calendarScroll else historyScroll,
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(CardGap),
             ) {
                 if (calendar) {
                     item(key = "calendar") {
@@ -153,30 +152,27 @@ private fun WorkoutCard(summary: WorkoutSummary, onOpen: () -> Unit, onRepeat: (
             .fillMaxWidth()
             .clickable(onClick = onOpen)
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    formatDayDateTime(w.startedAt),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
+                CardHeading(formatDayDateTime(w.startedAt), Modifier.weight(1f))
                 if (w.finishedAt == null) {
-                    Text(stringResource(R.string.in_progress), color = MaterialTheme.colorScheme.primary)
-                } else {
-                    // Компактнее стандартной кнопки-иконки 48dp: та перетягивала внимание с даты.
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onRepeat),
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.primaryContainer,
                     ) {
+                        Text(
+                            stringResource(R.string.in_progress),
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                } else {
+                    IconButton(onClick = onRepeat) {
                         Icon(
                             AppIcons.Repeat,
                             contentDescription = stringResource(R.string.repeat_workout),
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(21.dp),
                         )
                     }
                 }
@@ -190,6 +186,7 @@ private fun WorkoutCard(summary: WorkoutSummary, onOpen: () -> Unit, onRepeat: (
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             summary.exerciseNames?.let {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(
                     it,
                     style = MaterialTheme.typography.bodySmall,

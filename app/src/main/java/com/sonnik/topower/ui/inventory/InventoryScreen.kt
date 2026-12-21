@@ -17,17 +17,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +58,7 @@ import com.sonnik.topower.ui.common.EmptyState
 import com.sonnik.topower.ui.common.NumberField
 import com.sonnik.topower.ui.common.ScreenScaffold
 import com.sonnik.topower.ui.common.SectionTitle
+import com.sonnik.topower.ui.common.GroupRow
 
 @Composable
 fun InventoryScreen() {
@@ -90,26 +91,34 @@ fun InventoryScreen() {
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
             ) {
                 list.groupBy { it.equipmentType }.toSortedMap().forEach { (type, group) ->
-                    item(key = "header-$type") { SectionTitle(equipmentTypeLabel(type, plural = true)) }
-                    items(group, key = { it.id }) { item ->
-                        ListItem(
-                            modifier = Modifier.clickable { editing = item },
-                            leadingContent = if (item.color != null) {
-                                { ColorDot(item.color, size = 24.dp) }
-                            } else {
-                                null
-                            },
-                            // У безымянных гантелей и гирь заголовком служит вес — тип уже в заголовке группы.
-                            headlineContent = {
-                                Text(if (item.name.isBlank() && !item.equipmentType.isBand) equipmentLoad(item) else equipmentName(item))
-                            },
-                            supportingContent = if (item.name.isBlank() && !item.equipmentType.isBand) {
-                                null
-                            } else {
-                                { Text(equipmentLoad(item), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                            },
-                        )
-                        HorizontalDivider()
+                    item(key = "header-$type") {
+                        SectionTitle(equipmentTypeLabel(type, plural = true), Modifier.padding(vertical = 6.dp))
+                    }
+                    itemsIndexed(group, key = { _, item -> item.id }) { index, item ->
+                        GroupRow(index, group.size) {
+                            ListItem(
+                                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                                modifier = Modifier.clickable { editing = item },
+                                leadingContent = if (item.color != null) {
+                                    { ColorDot(item.color, size = 24.dp) }
+                                } else {
+                                    null
+                                },
+                                // У безымянных гантелей и гирь заголовком служит вес — тип уже в заголовке группы.
+                                headlineContent = {
+                                    Text(if (item.name.isBlank() && !item.equipmentType.isBand) equipmentLoad(item) else equipmentName(item),
+                                        style = MaterialTheme.typography.titleSmall)
+                                },
+                                trailingContent = {
+                                    Icon(Icons.Filled.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                },
+                                supportingContent = if (item.name.isBlank() && !item.equipmentType.isBand) {
+                                    null
+                                } else {
+                                    { Text(equipmentLoad(item), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                },
+                            )
+                        }
                     }
                 }
             }

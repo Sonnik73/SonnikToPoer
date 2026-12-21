@@ -34,6 +34,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.geometry.Offset
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -52,6 +53,7 @@ import com.sonnik.topower.data.Repository
 import com.sonnik.topower.data.SetEntity
 import com.sonnik.topower.data.WorkoutEntity
 import com.sonnik.topower.data.WorkoutExerciseEntity
+import com.sonnik.topower.data.HealthDayEntity
 import com.sonnik.topower.ui.theme.ThemeMode
 import com.sonnik.topower.widget.WidgetLook
 import com.sonnik.topower.ui.theme.ThemePalette
@@ -73,6 +75,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.RuntimeEnvironment
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
@@ -222,7 +225,9 @@ class ScreenshotTest {
         tab("Stats")
         val overview = label(R.string.stats_overview)
         shoot("catalog-$locale-06") { waitText(overview) }
-        listWith(overview).performScrollToNode(hasText(press))
+        click(label(R.string.by_exercise))
+        waitText(label(R.string.stats_search))
+        listWith(label(R.string.stats_search)).performScrollToNode(hasText(press))
         click(press, inList = true)
         shoot("catalog-$locale-02") { waitText(label(R.string.progress_title)) }
         back()
@@ -407,6 +412,15 @@ class ScreenshotTest {
         waitText("Готовность", substring = true)
     }
 
+    @Test fun templateCards() = shoot("65-template-edit") {
+        waitText("Можно тренировать", substring = true)
+        listWith("Состояние мышц").performScrollToNode(hasText("Верх тела"))
+        click("Верх тела", inList = true)
+        waitText("Подходов:", substring = true)
+        compose.onAllNodesWithContentDescription("Увеличить")[0].performClick()
+        waitText("Подходов: 4")
+    }
+
     @Test fun technique() = shoot("18-technique") {
         openActiveWorkout()
         waitText("Рекорд", substring = true)
@@ -482,10 +496,88 @@ class ScreenshotTest {
         waitText("Тренировок по дням")
     }
 
+    @Test fun statsWithoutWatch() {
+        val dao = ApplicationProvider.getApplicationContext<SonnikApp>().repository.dao
+        inBackground { dao.clearWatchSummaries(System.currentTimeMillis()) }
+        tab("Stats")
+        waitText("Общая статистика")
+        compose.onNodeWithText("Здоровье").assertDoesNotExist()
+        click("По упражнениям")
+        waitText("Поиск по упражнениям")
+    }
+
+    @Test fun firstLaunchStatsWithWatchOnly() {
+        val dao = ApplicationProvider.getApplicationContext<SonnikApp>().repository.dao
+        inBackground {
+            dao.upsertHealthDays(listOf(HealthDayEntity(LocalDate.now().toString(), restingHr = 58)))
+        }
+        tab("Stats")
+        waitText("Сон и восстановление")
+        waitText("Пульс покоя")
+        compose.onNodeWithText("Пульс покоя, уд/мин").assertDoesNotExist()
+    }
+
+    @Test fun statsExerciseFilterAndPeriod() {
+        tab("Stats")
+        waitText("Общая статистика")
+        listWith("Общая статистика")
+        click("90 дней", inList = true)
+        click("По упражнениям")
+        waitText("Поиск по упражнениям")
+        listWith("Поиск по упражнениям")
+        compose.onNode(hasText("90 дней") and hasAnyAncestor(lastList!!)).assertIsSelected()
+        shoot("62-stats-exercises") { waitText("Жим гантелей лёжа") }
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(lastList!!)).performTextInput("жим")
+        compose.onNode(hasText("Подтягивания") and hasAnyAncestor(lastList!!)).assertDoesNotExist()
+        click("Жим гантелей лёжа", inList = true)
+        shoot("66-stats-press") {
+            waitText("Динамика")
+            listWith("Динамика")
+            compose.onNode(hasText("90 дней") and hasAnyAncestor(lastList!!)).assertIsSelected()
+        }
+        compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.back))[0].performClick()
+        compose.mainClock.advanceTimeBy(1500)
+        waitText("жим")
+        listWith("жим")
+        compose.onNode(hasText("90 дней") and hasAnyAncestor(lastList!!)).assertIsSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "ru-w320dp-h690dp-night-xhdpi")
+    fun statsNarrow() = shoot("63-stats-narrow") {
+        tab("Stats")
+        waitText("Общая статистика")
+        listWith("Общая статистика")
+        click("Неделя", inList = true)
+        waitText("Тренировок по дням")
+        val selected = compose.onNode(hasText("Неделя") and hasAnyAncestor(lastList!!)).assertIsSelected()
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        selected.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(1, layouts.single().lineCount)
+    }
+
+    @Test fun statsLargeFont() {
+        val scale = RuntimeEnvironment.getFontScale()
+        try {
+            RuntimeEnvironment.setFontScale(1.4f)
+            shoot("64-stats-large") {
+                tab("Stats")
+                waitText("Общая статистика")
+                listWith("Общая статистика")
+                click("90 дней", inList = true)
+                compose.onNode(hasText("90 дней") and hasAnyAncestor(lastList!!)).assertIsSelected()
+            }
+        } finally {
+            RuntimeEnvironment.setFontScale(scale)
+        }
+    }
+
     @Test fun exerciseStats() = shoot("05-exercise-stats") {
         tab("Stats")
         waitText("Общая статистика")
-        listWith("Общая статистика").performScrollToNode(hasText("Жим гантелей лёжа"))
+        click("По упражнениям")
+        waitText("Поиск по упражнениям")
+        listWith("Поиск по упражнениям").performScrollToNode(hasText("Жим гантелей лёжа"))
         click("Жим гантелей лёжа", inList = true)
         waitText("Динамика")
         val chart = compose.onAllNodesWithContentDescription("График данных")[0]
@@ -695,9 +787,10 @@ class ScreenshotTest {
         inBackground { seedGarminData(app.repository, app.settings) }
         tab("Stats")
         waitText("Общая статистика")
-        val list = listWith("Общая статистика")
-        list.performScrollToNode(hasText("Сон и восстановление"))
-        list.performScrollToNode(hasText("Пульс покоя, уд/мин"))
+        click("Здоровье")
+        waitText("Сон и восстановление")
+        waitText("Сон по ночам, часы")
+        click("Пульс покоя")
         waitText("Пульс покоя, уд/мин")
     }
 
@@ -706,8 +799,24 @@ class ScreenshotTest {
         inBackground { seedGarminData(app.repository, app.settings) }
         tab("Stats")
         waitText("Общая статистика")
-        listWith("Общая статистика").performScrollToNode(hasText("Нагрузка по пульсу за неделю"))
+        click("Здоровье")
+        waitText("Сон и восстановление")
+        // Узел остаётся в дереве даже при перекрытии графиком. Проверяем и сам рисунок вкладки.
+        fun tabImage(): Bitmap {
+            compose.waitForIdle()
+            val bounds = compose.onNodeWithText("Здоровье").fetchSemanticsNode().boundsInWindow
+            return compose.runOnUiThread {
+                val bitmap = Bitmap.createBitmap(bounds.width.toInt(), bounds.height.toInt(), Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                canvas.translate(-bounds.left, -bounds.top)
+                compose.activity.window.decorView.draw(canvas)
+                bitmap
+            }
+        }
+        val tab = tabImage()
+        listWith("Сон и восстановление").performScrollToNode(hasText("Нагрузка по пульсу за неделю"))
         waitText("Нагрузка по пульсу за неделю")
+        assertTrue("При прокрутке график закрыл вкладку", tab.sameAs(tabImage()))
     }
 
     @Test fun healthDay() = shoot("45-health-day") {
@@ -761,7 +870,9 @@ class ScreenshotTest {
         inBackground { seedGarminData(app.repository, app.settings) }
         tab("Stats")
         waitText("Общая статистика")
-        listWith("Общая статистика").performScrollToNode(hasText("Шаги за день"))
+        click("Здоровье")
+        waitText("Сон и восстановление")
+        click("Шаги в среднем")
         waitText("Шаги за день")
     }
 

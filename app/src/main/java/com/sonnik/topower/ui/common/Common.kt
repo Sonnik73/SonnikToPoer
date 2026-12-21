@@ -2,19 +2,11 @@
 
 package com.sonnik.topower.ui.common
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.sonnik.topower.ui.theme.isAppInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,12 +37,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sonnik.topower.R
 import com.sonnik.topower.domain.isValidNumber
@@ -67,6 +59,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.LocalDate
 import java.util.Locale
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 
 /** Открывает настройки; задаётся в корне навигации. */
 val LocalOpenSettings = staticCompositionLocalOf<() -> Unit> { {} }
@@ -90,7 +84,7 @@ fun ScreenScaffold(
         bottomBar = bottomBar,
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1, fontWeight = FontWeight.SemiBold) },
+                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
@@ -132,14 +126,14 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
         text,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
-        modifier = modifier.padding(top = 8.dp, bottom = 4.dp),
+        modifier = modifier.semantics { heading() }.padding(top = 6.dp, bottom = 2.dp),
     )
 }
 
 @Composable
 fun SectionCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Card(modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
 }
 
@@ -155,64 +149,11 @@ fun Card(
 ) {
     androidx.compose.material3.Card(
         modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
         colors = colors,
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isAppInDarkTheme) 0.dp else 1.5.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isAppInDarkTheme) 0.dp else 1.dp),
         content = content,
     )
-}
-
-/** Изменение показателя к прошлому периоду: «+3» или «−12 %» и направление (рост / падение). */
-data class StatDelta(val text: String, val up: Boolean)
-
-/** Плитка статистики: подпись, значение, значок и изменение к прошлому периоду. */
-data class Stat(val label: String, val value: String, val icon: ImageVector? = null, val delta: StatDelta? = null)
-
-@Composable
-fun StatTile(label: String, value: String, modifier: Modifier = Modifier, icon: ImageVector? = null, delta: StatDelta? = null) {
-    Card(modifier = modifier) {
-        Column(Modifier.padding(12.dp).fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    value,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                // Сначала измеряется число. Рисуем необязательный значок только если он помещается целиком.
-                if (icon != null) {
-                    Box(
-                        Modifier.padding(start = 4.dp).size(26.dp)
-                            .drawWithContent { if (size.width >= 26.dp.roundToPx()) drawContent() }
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
-                    }
-                }
-            }
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (delta != null) {
-                Text(
-                    (if (delta.up) "↑ " else "↓ ") + delta.text,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (delta.up) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
-                )
-            }
-        }
-    }
-}
-
-/** Ряд плиток статистики одинаковой ширины. */
-@Composable
-fun StatRow(vararg tiles: Stat) {
-    // Плитки одной высоты, даже если подпись у одной из них в две строки.
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        tiles.forEach { StatTile(it.label, it.value, Modifier.weight(1f).fillMaxHeight(), it.icon, it.delta) }
-    }
 }
 
 @Composable

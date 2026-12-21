@@ -28,7 +28,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonnik.topower.R
@@ -47,8 +45,12 @@ import com.sonnik.topower.ui.LocalRepository
 import com.sonnik.topower.ui.common.ConfirmDialog
 import com.sonnik.topower.ui.common.ScreenScaffold
 import com.sonnik.topower.ui.common.TextInputDialog
+import com.sonnik.topower.ui.common.AppIcons
+import com.sonnik.topower.ui.common.CardGap
+import com.sonnik.topower.ui.common.CardHeading
 import com.sonnik.topower.ui.exercises.ExercisePickerDialog
 import kotlinx.coroutines.launch
+import androidx.compose.ui.text.style.TextAlign
 
 @Composable
 fun TemplateEditScreen(
@@ -95,7 +97,7 @@ fun TemplateEditScreen(
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(CardGap),
         ) {
             item {
                 Button(
@@ -187,31 +189,35 @@ private fun TemplateExerciseRow(
     onRemove: () -> Unit,
 ) {
     Card(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(entry.exercise.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
-                        onClick = { onSetsChange(entry.item.plannedSets - 1) },
-                        enabled = entry.item.plannedSets > 1,
-                    ) { Text("−") }
-                    Text(stringResource(R.string.planned_sets, entry.item.plannedSets))
-                    TextButton(onClick = { onSetsChange(entry.item.plannedSets + 1) }) { Text("+") }
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CardHeading(entry.exercise.name, Modifier.weight(1f))
+                IconButton(onClick = onRemove) {
+                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
                 }
             }
-            Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { onSetsChange(entry.item.plannedSets - 1) },
+                    enabled = entry.item.plannedSets > 1,
+                ) {
+                    Icon(AppIcons.Minus, stringResource(R.string.decrease))
+                }
+                Text(
+                    stringResource(R.string.planned_sets, entry.item.plannedSets),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                )
+                IconButton(onClick = { onSetsChange(entry.item.plannedSets + 1) }) {
+                    Icon(Icons.Filled.Add, stringResource(R.string.increase))
+                }
                 IconButton(onClick = { onMove(-1) }, enabled = !isFirst) {
                     Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.move_up))
                 }
                 IconButton(onClick = { onMove(1) }, enabled = !isLast) {
                     Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.move_down))
                 }
-            }
-            IconButton(onClick = onRemove) {
-                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
             }
         }
     }

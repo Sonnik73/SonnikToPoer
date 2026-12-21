@@ -55,6 +55,8 @@ import com.sonnik.topower.ui.common.NumberField
 import com.sonnik.topower.ui.common.SectionCard
 import com.sonnik.topower.ui.common.formatDate
 import com.sonnik.topower.ui.common.formatDateTime
+import com.sonnik.topower.ui.common.CardHeading
+import com.sonnik.topower.ui.common.ChoiceStrip
 import com.sonnik.topower.ui.muscles.BodyShape
 import com.sonnik.topower.ui.muscles.LocalFemaleBody
 import com.sonnik.topower.ui.muscles.drawBodyFront
@@ -138,24 +140,19 @@ fun MeasurementsCard(modifier: Modifier = Modifier) {
     val showBefore = before && canCompare
 
     SectionCard(modifier) {
-        Text(stringResource(R.string.measure_title), style = MaterialTheme.typography.titleMedium)
+        CardHeading(stringResource(R.string.measure_title))
         // Дата на переключателе — только если все значения этого вида сняты в один день:
         // иначе, например, талию впервые померили позже бицепса, и общая дата была бы неверной.
         val beforeDate = first.values.map { it.takenAt }.distinct().singleOrNull()
         val afterDate = latest.values.map { it.takenAt }.distinct().singleOrNull()
         if (canCompare) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = showBefore,
-                    onClick = { before = true },
-                    label = { Text(beforeDate?.let { stringResource(R.string.measure_before, formatDate(it)) } ?: stringResource(R.string.measure_before_plain)) },
-                )
-                FilterChip(
-                    selected = !showBefore,
-                    onClick = { before = false },
-                    label = { Text(afterDate?.let { stringResource(R.string.measure_after, formatDate(it)) } ?: stringResource(R.string.measure_after_plain)) },
-                )
-            }
+            ChoiceStrip(
+                listOf(
+                    beforeDate?.let { stringResource(R.string.measure_before, formatDate(it)) } ?: stringResource(R.string.measure_before_plain),
+                    afterDate?.let { stringResource(R.string.measure_after, formatDate(it)) } ?: stringResource(R.string.measure_after_plain),
+                ),
+                if (showBefore) 0 else 1, onSelect = { before = it == 0 },
+            )
         }
         val firstValues = first.mapValues { it.value.valueCm }
         val latestValues = latest.mapValues { it.value.valueCm }

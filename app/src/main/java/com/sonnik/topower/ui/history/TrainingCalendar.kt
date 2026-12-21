@@ -22,6 +22,7 @@ import com.sonnik.topower.R
 import com.sonnik.topower.data.GoalEntity
 import com.sonnik.topower.domain.TrainingMonth
 import com.sonnik.topower.ui.common.SectionCard
+import com.sonnik.topower.ui.common.CardHeading
 import com.sonnik.topower.ui.stats.GoalControl
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -49,7 +50,7 @@ internal fun TrainingCalendar(
             IconButton(onClick = { change(month.minusMonths(1)) }) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.month_previous))
             }
-            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            CardHeading(title, Modifier.weight(1f))
             IconButton(enabled = month < current, onClick = { change(month.plusMonths(1)) }) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.month_next))
             }

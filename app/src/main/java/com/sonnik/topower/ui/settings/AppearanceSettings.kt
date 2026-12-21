@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -35,6 +34,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonnik.topower.R
 import com.sonnik.topower.ui.LocalAppSettings
 import com.sonnik.topower.ui.common.SectionCard
+import com.sonnik.topower.ui.common.CardHeading
+import com.sonnik.topower.ui.common.ChoiceStrip
 import com.sonnik.topower.ui.theme.ThemeMode
 import com.sonnik.topower.ui.theme.ThemePalette
 import com.sonnik.topower.ui.theme.colorSchemeFor
@@ -53,21 +54,16 @@ fun AppearanceSettings() {
     val dark = isDarkTheme(mode)
 
     SectionCard {
-        Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ThemeMode.entries.forEach { m ->
-                FilterChip(
-                    selected = m == mode,
-                    onClick = { settings.setThemeMode(m) },
-                    label = { Text(stringResource(modeLabel(m))) },
-                )
-            }
-        }
+        CardHeading(stringResource(R.string.appearance_title))
+        ChoiceStrip(
+            ThemeMode.entries.map { stringResource(modeLabel(it)) }, mode.ordinal,
+            onSelect = { settings.setThemeMode(ThemeMode.entries[it]) },
+        )
         Text(stringResource(R.string.body_type_title), style = MaterialTheme.typography.bodyMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !femaleBody, onClick = { settings.setFemaleBody(false) }, label = { Text(stringResource(R.string.body_male)) })
-            FilterChip(selected = femaleBody, onClick = { settings.setFemaleBody(true) }, label = { Text(stringResource(R.string.body_female)) })
-        }
+        ChoiceStrip(
+            listOf(stringResource(R.string.body_male), stringResource(R.string.body_female)),
+            if (femaleBody) 1 else 0, onSelect = { settings.setFemaleBody(it == 1) },
+        )
         Text(stringResource(R.string.theme_palette), style = MaterialTheme.typography.bodyMedium)
         ThemePalette.available.chunked(COLUMNS).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

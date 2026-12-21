@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import com.sonnik.topower.R
 import com.sonnik.topower.data.DayCurveEntity
 import com.sonnik.topower.data.HealthDayEntity
@@ -33,6 +32,7 @@ import com.sonnik.topower.ui.common.StatRow
 import com.sonnik.topower.ui.common.formatClock
 import com.sonnik.topower.ui.common.formatDateTime
 import com.sonnik.topower.ui.common.kg
+import com.sonnik.topower.ui.common.DetailRow
 import com.sonnik.topower.ui.workout.formatHoursMinutes
 import java.time.Instant
 import java.time.ZoneId
@@ -48,17 +48,7 @@ import kotlin.math.roundToInt
 internal fun DetailLine(@StringRes label: Int, value: String) = DetailLine(stringResource(label), value)
 
 @Composable
-internal fun DetailLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth()) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Text(value, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
-    }
-}
+internal fun DetailLine(label: String, value: String) = DetailRow(label, value)
 
 /** Небольшая серая строка-пояснение внутри карточки. */
 @Composable

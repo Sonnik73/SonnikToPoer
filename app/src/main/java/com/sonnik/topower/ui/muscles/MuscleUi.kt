@@ -71,6 +71,8 @@ import com.sonnik.topower.domain.state
 import com.sonnik.topower.ui.LocalAppSettings
 import com.sonnik.topower.ui.LocalRepository
 import com.sonnik.topower.ui.common.SectionCard
+import com.sonnik.topower.ui.common.CardHeading
+import com.sonnik.topower.ui.common.ChoiceStrip
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -355,11 +357,7 @@ fun MuscleStatusCard(modifier: Modifier = Modifier) {
 
     SectionCard(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.muscles_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
+            CardHeading(stringResource(R.string.muscles_title), Modifier.weight(1f))
             IconButton(onClick = { enlarged = true }) {
                 Icon(
                     painterResource(R.drawable.ic_expand_map), stringResource(R.string.map_expand),
@@ -378,18 +376,10 @@ fun MuscleStatusCard(modifier: Modifier = Modifier) {
                 TextButton(onClick = { settings.setBodyTypeAsked(true) }) { Text(stringResource(R.string.update_later)) }
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = !volumeMode,
-                onClick = { volumeMode = false },
-                label = { Text(stringResource(R.string.muscles_mode_recovery)) },
-            )
-            FilterChip(
-                selected = volumeMode,
-                onClick = { volumeMode = true },
-                label = { Text(stringResource(R.string.muscles_mode_volume)) },
-            )
-        }
+        ChoiceStrip(
+            listOf(stringResource(R.string.muscles_mode_recovery), stringResource(R.string.muscles_mode_volume)),
+            if (volumeMode) 1 else 0, onSelect = { volumeMode = it == 1 },
+        )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(false to R.string.muscles_front, true to R.string.muscles_back).forEach { (back, label) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {

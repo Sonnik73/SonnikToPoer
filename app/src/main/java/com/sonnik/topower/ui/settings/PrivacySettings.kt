@@ -31,6 +31,7 @@ import com.sonnik.topower.LockAction
 import com.sonnik.topower.R
 import com.sonnik.topower.SonnikApp
 import com.sonnik.topower.ui.common.SectionCard
+import com.sonnik.topower.ui.common.CardHeading
 import kotlinx.coroutines.CancellationException
 
 @Composable
@@ -41,7 +42,7 @@ internal fun PrivacySettings(app: SonnikApp) {
     var confirm by remember { mutableStateOf(false) }
     var erasing by remember { mutableStateOf(false) }
     SectionCard {
-        Text(stringResource(R.string.privacy_title), style = MaterialTheme.typography.titleMedium)
+        CardHeading(stringResource(R.string.privacy_title))
         val auth = LocalDeviceAuth.current
         val locked by app.settings.lockEnabled.collectAsStateWithLifecycle()
         OutlinedButton(

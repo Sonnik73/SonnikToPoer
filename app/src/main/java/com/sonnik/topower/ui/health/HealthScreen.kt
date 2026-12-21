@@ -2,7 +2,6 @@ package com.sonnik.topower.ui.health
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,8 +40,9 @@ import com.sonnik.topower.ui.LocalRepository
 import com.sonnik.topower.ui.common.EmptyState
 import com.sonnik.topower.ui.common.ScreenScaffold
 import com.sonnik.topower.ui.common.SectionCard
-import com.sonnik.topower.ui.common.SectionTitle
 import com.sonnik.topower.ui.common.formatDate
+import com.sonnik.topower.ui.common.CardGap
+import com.sonnik.topower.ui.common.CardHeading
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -86,7 +86,7 @@ fun HealthScreen(date: String, onBack: () -> Unit, openWorkout: (String) -> Unit
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(CardGap),
         ) {
             item {
                 DaySwitcher(
@@ -134,10 +134,14 @@ fun HealthScreen(date: String, onBack: () -> Unit, openWorkout: (String) -> Unit
 /** Есть ли хоть одно значение из перечисленных. */
 private fun hasAny(vararg values: Any?): Boolean = values.any { it != null }
 
-/** Заголовок раздела и карточка под ним. */
+/** Заголовок и данные прокручиваются вместе. */
 private fun LazyListScope.section(@StringRes title: Int, content: @Composable ColumnScope.() -> Unit) {
-    item { SectionTitle(stringResource(title)) }
-    item { SectionCard { content() } }
+    item {
+        SectionCard {
+            CardHeading(stringResource(title))
+            content()
+        }
+    }
 }
 
 /** Дата дня и кнопки «‹ ›» по дням, в которые часы что-то записали. */

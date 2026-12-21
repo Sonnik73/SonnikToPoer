@@ -1,0 +1,3 @@
+• Statistics now has separate overview and exercise tabs. The health tab appears when watch data is available. Tap a metric to switch charts
+• Search exercises by name and open a chart for the same period you selected in Statistics
+• Workout cards show your previous result and target on separate lines. History, measurements, exercise and equipment lists, and settings have clearer layouts

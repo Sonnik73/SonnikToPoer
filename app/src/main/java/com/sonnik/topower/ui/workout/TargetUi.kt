@@ -1,12 +1,9 @@
 package com.sonnik.topower.ui.workout
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.sonnik.topower.R
 import com.sonnik.topower.data.EquipmentEntity
 import com.sonnik.topower.data.EquipmentType
@@ -80,13 +77,12 @@ fun targetFor(exercise: ExerciseEntity, previous: List<SetEntity>, equipment: Li
     return TargetUi(target, set, working.size)
 }
 
-/** Строка «Цель: …» под прошлой тренировкой. В компактном виде стоит в одной строке с «Прошлый раз». */
+/** Строка «Цель: …» под прошлой тренировкой. */
 @Composable
 fun TargetLine(
     target: TargetUi,
     exercise: ExerciseEntity,
     equipment: Map<String, EquipmentEntity>,
-    compact: Boolean = false,
 ) {
     val sets = formatSet(target.set, exercise, null, equipment) + if (target.sets > 1) " ×${target.sets}" else ""
     val note = when (target.target.kind) {
@@ -96,8 +92,7 @@ fun TargetLine(
     }
     Text(
         stringResource(R.string.target_line, sets) + (note?.let { " — $it" } ?: ""),
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = if (compact) Modifier.padding(start = 8.dp) else Modifier.padding(end = 12.dp, bottom = 4.dp),
     )
 }

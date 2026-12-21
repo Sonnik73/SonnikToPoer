@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sonnik.topower.R
 import com.sonnik.topower.ui.common.SectionCard
+import com.sonnik.topower.ui.common.CardHeading
 import com.sonnik.topower.widget.MuscleWidget
 import com.sonnik.topower.widget.WatchWidget
 import com.sonnik.topower.widget.WidgetLook
@@ -41,7 +42,7 @@ fun WidgetSettings() {
     var opacity by remember { mutableIntStateOf(WidgetLook.opacity(context)) }
 
     SectionCard {
-        Text(stringResource(R.string.widget_section), style = MaterialTheme.typography.titleMedium)
+        CardHeading(stringResource(R.string.widget_section))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.widget_opacity), style = MaterialTheme.typography.bodyLarge)

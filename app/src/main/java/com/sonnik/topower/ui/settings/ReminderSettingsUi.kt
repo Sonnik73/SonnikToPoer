@@ -33,6 +33,7 @@ import com.sonnik.topower.domain.ReminderSettings
 import com.sonnik.topower.timer.RestTimer
 import com.sonnik.topower.ui.LocalAppSettings
 import com.sonnik.topower.ui.common.SectionCard
+import com.sonnik.topower.ui.common.CardHeading
 import com.sonnik.topower.ui.muscles.MusclePicker
 
 private fun formatMinutes(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)
@@ -58,7 +59,7 @@ fun ReminderSettingsCard() {
     }
 
     SectionCard {
-        Text(stringResource(R.string.reminders_section), style = MaterialTheme.typography.titleMedium)
+        CardHeading(stringResource(R.string.reminders_section))
 
         SwitchRow(stringResource(R.string.reminder_recovery_on), r.recoveryOn) { update(r.copy(recoveryOn = it)) }
         if (r.recoveryOn) {

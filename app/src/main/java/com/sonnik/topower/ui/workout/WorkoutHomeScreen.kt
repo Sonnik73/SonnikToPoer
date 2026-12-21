@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,6 +60,8 @@ import com.sonnik.topower.ui.common.ConfirmDialog
 import com.sonnik.topower.ui.common.ScreenScaffold
 import com.sonnik.topower.ui.common.SectionTitle
 import com.sonnik.topower.ui.common.TextInputDialog
+import com.sonnik.topower.ui.common.CardGap
+import com.sonnik.topower.ui.common.CardHeading
 import com.sonnik.topower.ui.health.ReadinessCard
 import com.sonnik.topower.ui.measurements.MeasurementsCard
 import com.sonnik.topower.ui.muscles.MuscleStatusCard
@@ -139,7 +140,7 @@ fun WorkoutHomeScreen(
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(CardGap),
         ) {
             val current = active.firstOrNull()
             item("workout-actions") {
@@ -273,55 +274,51 @@ private fun TemplateCard(
                     .fillMaxHeight()
                     .background(readiness?.let { recoveryColor(it) } ?: Color.Transparent)
             )
-            Row(
-                Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                Modifier.weight(1f).padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(summary.template.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CardHeading(summary.template.name, Modifier.weight(1f))
+                    FilledTonalButton(onClick = onStart) { Text(stringResource(R.string.start)) }
+                }
+                Text(
+                    summary.exerciseNames ?: stringResource(R.string.exercise_count, 0),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                readiness?.let {
                     Text(
-                        summary.exerciseNames ?: stringResource(R.string.exercise_count, 0),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        stringResource(R.string.template_readiness, (it * 100).roundToInt()),
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(top = 2.dp),
                     )
-                    readiness?.let {
+                }
+                when {
+                    blocking == null -> Unit
+                    blocking.isEmpty() -> Text(
+                        stringResource(R.string.template_ready),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                    else -> {
+                        // Не больше трёх мышц в строке: длинный список ломает высоту карточки,
+                        // остальные — «ещё N» (полный список открывается на схеме мышц).
+                        val shown = blocking.take(3)
+                        val hidden = blocking.size - shown.size
                         Text(
-                            stringResource(R.string.template_readiness, (it * 100).roundToInt()),
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                    when {
-                        blocking == null -> Unit
-                        blocking.isEmpty() -> Text(
-                            stringResource(R.string.template_ready),
+                            stringResource(
+                                R.string.template_recovering,
+                                shown.map { muscleName(it.muscle) + " " + stringResource(R.string.hours_short, it.hoursLeft(now)) }
+                                    .joinToString(", ") + if (hidden > 0) " " + stringResource(R.string.recovering_more, hidden) else "",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.tertiary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        else -> {
-                            // Не больше трёх мышц в строке: длинный список ломает высоту карточки,
-                            // остальные — «ещё N» (полный список открывается на схеме мышц).
-                            val shown = blocking.take(3)
-                            val hidden = blocking.size - shown.size
-                            Text(
-                                stringResource(
-                                    R.string.template_recovering,
-                                    shown.map { muscleName(it.muscle) + " " + stringResource(R.string.hours_short, it.hoursLeft(now)) }
-                                        .joinToString(", ") + if (hidden > 0) " " + stringResource(R.string.recovering_more, hidden) else "",
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
                 }
-                FilledTonalButton(onClick = onStart) { Text(stringResource(R.string.start)) }
             }
         }
     }

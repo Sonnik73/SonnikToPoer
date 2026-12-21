@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -44,6 +45,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,6 +87,9 @@ import com.sonnik.topower.ui.common.ScreenScaffold
 import com.sonnik.topower.ui.common.TextInputDialog
 import com.sonnik.topower.ui.common.formatDateTime
 import com.sonnik.topower.ui.common.formatSet
+import com.sonnik.topower.ui.common.CardGap
+import com.sonnik.topower.ui.common.CardHeading
+import com.sonnik.topower.ui.common.SectionCard
 import com.sonnik.topower.ui.exercises.ExercisePickerDialog
 import com.sonnik.topower.ui.muscles.RecoveryDialog
 import com.sonnik.topower.ui.stats.config
@@ -270,11 +275,11 @@ private fun WorkoutContent(
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(CardGap),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(formatDateTime(workout.startedAt), style = MaterialTheme.typography.titleMedium)
+            SectionCard {
+                CardHeading(formatDateTime(workout.startedAt))
                 workout.finishedAt?.let {
                     Text(
                         stringResource(R.string.workout_finished_at, formatDateTime(it)),
@@ -295,7 +300,7 @@ private fun WorkoutContent(
                     Modifier
                         .fillMaxWidth()
                         .clickable { editingWatch = true }
-                        .padding(vertical = 8.dp),
+                        .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -558,7 +563,7 @@ private fun ExerciseCard(
         Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(exercise.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    CardHeading(exercise.name)
                     val planned = entry.item.plannedSets
                     val workingSets = sets.count { !it.isWarmup }
                     Text(
@@ -623,26 +628,32 @@ private fun ExerciseCard(
             // Часы восстановления не показываем: строка статична, а значение доступно
             // в меню карточки («Восстановление») — карточка подходов компактнее.
             if (previous.isNotEmpty() || target != null) {
-                Row(Modifier.fillMaxWidth().padding(end = 12.dp, bottom = 4.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 4.dp, end = 12.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     if (previous.isNotEmpty()) {
                         val text = compactSets(previous.map { formatSet(it, exercise, null, equipment) })
                         Text(
                             stringResource(R.string.previous_time, text),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f, fill = false),
                         )
                     }
-                    target?.let { TargetLine(it, exercise, equipment, compact = true) }
+                    target?.let { TargetLine(it, exercise, equipment) }
                 }
             }
 
+            if (sets.isNotEmpty()) {
+                HorizontalDivider(Modifier.padding(end = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            }
             sets.forEachIndexed { i, set ->
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clickable { onEditSet(set) }
-                        .padding(vertical = 8.dp),
+                        .heightIn(min = 48.dp)
+                        .padding(end = 12.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -655,7 +666,7 @@ private fun ExerciseCard(
                 }
             }
 
-            FilledTonalButton(onClick = onAddSet, modifier = Modifier.padding(top = 4.dp)) {
+            FilledTonalButton(onClick = onAddSet, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, end = 12.dp)) {
                 Icon(Icons.Filled.Add, contentDescription = null)
                 Spacer(Modifier.width(4.dp))
                 Text(stringResource(R.string.add_set))

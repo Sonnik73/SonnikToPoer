@@ -28,6 +28,7 @@ import com.sonnik.topower.ui.common.Stat
 import com.sonnik.topower.ui.common.StatRow
 import com.sonnik.topower.ui.common.formatClock
 import com.sonnik.topower.ui.common.formatClockSeconds
+import com.sonnik.topower.ui.common.CardHeading
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -51,7 +52,7 @@ fun WorkoutHrBlock(
     modifier: Modifier = Modifier,
 ) {
     SectionCard(modifier) {
-        Text(stringResource(R.string.hr_chart_title), style = MaterialTheme.typography.titleSmall)
+        CardHeading(stringResource(R.string.hr_chart_title))
         val points = remember(curve) {
             val perPoint = ceil(curve.durationMs / 1000.0 / CHART_POINTS).toInt().coerceAtLeast(1)
             curve.chartPoints(perPoint).map { ChartPoint(it.first, it.second.toDouble()) }

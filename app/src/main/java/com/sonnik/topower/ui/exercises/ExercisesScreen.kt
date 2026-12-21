@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
@@ -27,7 +28,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -54,6 +54,7 @@ import com.sonnik.topower.ui.LocalRepository
 import com.sonnik.topower.ui.common.ConfirmDialog
 import com.sonnik.topower.ui.common.EmptyState
 import com.sonnik.topower.ui.common.ScreenScaffold
+import com.sonnik.topower.ui.common.GroupRow
 
 /** Краткое описание упражнения: мышцы и тип инвентаря (или «собственный вес»), иначе — что измеряется. */
 @Composable
@@ -149,19 +150,20 @@ fun ExercisesScreen(openStats: (String) -> Unit) {
                 }
                 LazyColumn(
                     Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = 88.dp),
+                    contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 88.dp),
                 ) {
-                    items(list, key = { it.id }) { exercise ->
-                        ExerciseRow(
-                            exercise = exercise,
-                            onClick = { editing = exercise },
-                            onStats = { openStats(exercise.id) },
-                            onDelete = { deleting = exercise },
-                            onToggleArchive = {
-                                repo.launch { saveExercise(exercise.copy(archived = !exercise.archived)) }
-                            },
-                        )
-                        HorizontalDivider()
+                    itemsIndexed(list, key = { _, e -> e.id }) { index, exercise ->
+                        GroupRow(index, list.size) {
+                            ExerciseRow(
+                                exercise = exercise,
+                                onClick = { editing = exercise },
+                                onStats = { openStats(exercise.id) },
+                                onDelete = { deleting = exercise },
+                                onToggleArchive = {
+                                    repo.launch { saveExercise(exercise.copy(archived = !exercise.archived)) }
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -218,6 +220,7 @@ private fun ExerciseFilters(
             value = query,
             onValueChange = onQuery,
             placeholder = { Text(stringResource(R.string.exercise_search)) },
+            shape = MaterialTheme.shapes.medium,
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = if (query.isNotEmpty()) {
                 { IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.exercise_filter_reset)) } }
@@ -268,7 +271,6 @@ private fun ExerciseFilters(
                 TextButton(onClick = onReset) { Text(stringResource(R.string.exercise_filter_reset)) }
             }
         }
-        HorizontalDivider()
     }
 }
 
@@ -282,8 +284,9 @@ private fun ExerciseRow(
 ) {
     var menu by remember { mutableStateOf(false) }
     ListItem(
+        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
-        headlineContent = { Text(exercise.name) },
+        headlineContent = { Text(exercise.name, style = MaterialTheme.typography.titleSmall) },
         supportingContent = {
             val details = listOfNotNull(
                 exercise.category.takeIf { it.isNotBlank() && exercise.muscles.isBlank() },

@@ -39,6 +39,7 @@ import com.sonnik.topower.backup.DriveAuth
 import com.sonnik.topower.backup.RemoteBackup
 import com.sonnik.topower.ui.common.SectionCard
 import com.sonnik.topower.ui.common.formatDateTime
+import com.sonnik.topower.ui.common.CardHeading
 import kotlinx.coroutines.launch
 
 /** Резервные копии на Google Диске — как в Pin: вход в Google, автокопии, «Сохранить сейчас», восстановление. */
@@ -68,7 +69,7 @@ fun DriveBackupSettings() {
     }
 
     SectionCard {
-        Text(stringResource(R.string.drive_title), style = MaterialTheme.typography.titleMedium)
+        CardHeading(stringResource(R.string.drive_title))
         FileBackupSection()
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Text(stringResource(R.string.drive_account_title), style = MaterialTheme.typography.titleSmall)

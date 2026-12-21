@@ -3,7 +3,6 @@ package com.sonnik.topower.ui
 import androidx.compose.ui.text.font.FontWeight
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
@@ -46,12 +46,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -81,6 +83,10 @@ import com.sonnik.topower.ui.workout.WorkoutHomeScreen
 import com.sonnik.topower.ui.workout.WorkoutScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import com.sonnik.topower.domain.StatsPeriod
 
 val LocalRepository = staticCompositionLocalOf<Repository> { error("Repository is not provided") }
 val LocalAppSettings = staticCompositionLocalOf<AppSettings> { error("Settings are not provided") }
@@ -93,16 +99,16 @@ object Routes {
     const val CHANGELOG = "changelog"
     const val WORKOUT = "workout/{id}"
     const val TEMPLATE = "template/{id}"
-    const val EXERCISE_STATS = "exercise_stats/{id}"
+    const val EXERCISE_STATS = "exercise_stats/{id}/{period}"
     const val HEALTH = "health/{date}"
 
     fun workout(id: String) = "workout/$id"
     fun health(date: String) = "health/$date"
     fun template(id: String) = "template/$id"
-    fun exerciseStats(id: String) = "exercise_stats/$id"
+    fun exerciseStats(id: String, period: StatsPeriod = StatsPeriod.ALL) = "exercise_stats/$id/${period.name}"
 }
 
-private enum class Tab(@StringRes val label: Int, val icon: ImageVector) {
+private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
     Workout(R.string.nav_workout, Icons.Filled.PlayArrow),
     History(R.string.nav_history, Icons.Filled.DateRange),
     Stats(R.string.nav_stats, Icons.Filled.Star),
@@ -189,7 +195,7 @@ fun AppRoot(openHealthDay: MutableStateFlow<String?>? = null) {
                                 openHealth = { open(Routes.health(it)) },
                             )
                             Tab.History -> HistoryScreen(openWorkout = { open(Routes.workout(it)) })
-                            Tab.Stats -> StatsScreen(openExercise = { open(Routes.exerciseStats(it)) })
+                            Tab.Stats -> StatsScreen(openExercise = { id, period -> open(Routes.exerciseStats(id, period)) })
                             Tab.Exercises -> ExercisesScreen(openStats = { open(Routes.exerciseStats(it)) })
                             Tab.Inventory -> InventoryScreen()
                         }
@@ -232,6 +238,7 @@ fun AppRoot(openHealthDay: MutableStateFlow<String?>? = null) {
                 }
                 composable(Routes.EXERCISE_STATS) { entry ->
                     ExerciseStatsScreen(
+                        initialPeriod = StatsPeriod.entries.find { it.name == entry.arguments?.getString("period") } ?: StatsPeriod.ALL,
                         exerciseId = entry.arguments?.getString("id").orEmpty(),
                         onBack = { nav.popBackStack() },
                     )
@@ -264,54 +271,61 @@ private fun WhatsNewOnUpdate(openChangelog: () -> Unit) {
     }
 }
 
-/**
- * Нижняя панель вкладок. Своя вместо NavigationBar: у неё вся ширина вкладки отдана подписи,
- * поэтому «Тренировка» и «Статистика» не обрезаются на узких экранах.
- */
+/** При нехватке места оставляем видимой только подпись выбранной вкладки. */
 @Composable
 private fun BottomBar(current: Tab?, onSelect: (Tab) -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    val colors = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
+    val labels = Tab.entries.map { stringResource(it.label) }
+    val measurer = rememberTextMeasurer()
+    val widths = with(LocalDensity.current) {
+        labels.map { label ->
+            val text = measurer.measure(label, style.copy(fontWeight = FontWeight.SemiBold))
+            maxOf(48.dp.roundToPx(), text.size.width + 4.dp.roundToPx())
+        }
+    }
+    Surface(color = colors.surfaceContainer) {
         Column {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .height(64.dp)
-            ) {
-                Tab.entries.forEach { tab ->
-                    val selected = tab == current
-                    val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .testTag("tab_" + tab.name)
-                            .clickable { onSelect(tab) },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Box(
-                            Modifier
-                                .size(width = 52.dp, height = 28.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(tab.icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+            HorizontalDivider(color = colors.outlineVariant)
+            BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding()) {
+                val available = constraints.maxWidth
+                val compact = widths.sum() > available
+                val equal = widths.max() * labels.size <= available
+                Row(Modifier.fillMaxWidth().height(64.dp).selectableGroup()) {
+                    Tab.entries.forEach { tab ->
+                        val selected = tab == current
+                        val label = labels[tab.ordinal]
+                        val weight = when {
+                            compact -> if (selected) 1.8f else 1f
+                            equal -> 1f
+                            else -> widths[tab.ordinal].toFloat()
                         }
-                        Text(
-                            stringResource(tab.label),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                letterSpacing = 0.sp,
+                        val color = if (selected) colors.primary else colors.onSurfaceVariant
+                        val showLabel = selected || !compact
+                        Column(
+                            Modifier.weight(weight).fillMaxHeight().testTag("tab_" + tab.name)
+                                .selectable(selected, role = Role.Tab) { onSelect(tab) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Box(
+                                Modifier.size(width = 52.dp, height = 28.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (selected) colors.primary.copy(alpha = 0.14f) else Color.Transparent),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(tab.icon, if (showLabel) null else label, tint = color, modifier = Modifier.size(22.dp))
+                            }
+                            if (showLabel) Text(
+                                label,
+                                style = style,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            ),
-                            color = color,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
+                                color = color,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
                     }
                 }
             }

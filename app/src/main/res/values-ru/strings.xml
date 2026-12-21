@@ -142,6 +142,7 @@
     <string name="stat_workouts">Тренировок</string>
     <string name="stat_sets">Подходов</string>
     <string name="stat_start">Старт</string>
+    <string name="stat_best_date">Дата рекорда</string>
     <string name="stat_max">Максимум</string>
     <string name="stat_last">Последний</string>
     <string name="stat_gain">Прирост</string>
@@ -150,8 +151,8 @@
     <string name="period">%1$s — %2$s</string>
     <string name="metric_weight">Вес</string>
     <string name="metric_reps">Повторения</string>
-    <string name="metric_e1rm">Расч. максимум</string>
-    <string name="metric_e1rm_hint">Расчётный максимум на одно повторение (формула Эпли) — вычислен, а не выполнен подходом.</string>
+    <string name="metric_e1rm">1ПМ</string>
+    <string name="metric_e1rm_hint">1ПМ — оценка максимального веса на одно повторение по формуле Эпли.</string>
     <string name="metric_volume">Объём</string>
     <string name="metric_time">Время</string>
     <string name="metric_distance">Дистанция</string>
@@ -655,7 +656,7 @@
     <string name="exercise_filter_found">Найдено: %1$d из %2$d</string>
     <string name="exercise_filter_reset">Сбросить</string>
     <string name="exercise_filter_nothing">Ничего не найдено — измените фильтры</string>
-    <string name="chart_tap_hint">Нажмите на график, чтобы увидеть значение</string>
+    <string name="chart_tap_hint">Коснитесь графика для подробностей</string>
     <string name="period_week">Неделя</string>
     <string name="period_month">Месяц</string>
     <string name="period_year">Год</string>
@@ -895,4 +896,13 @@
     <string name="map_zoom">Увеличить вдвое</string>
     <string name="map_reset">Показать всё тело</string>
     <string name="map_gestures">Для увеличения дважды коснитесь нужного участка или разведите пальцы.</string>
+    <string name="stats_tab_overview">Обзор</string>
+    <string name="stats_tab_health">Здоровье</string>
+    <string name="stats_compare">По сравнению с прошлым периодом</string>
+    <string name="stats_averages">Средние показатели</string>
+    <string name="stats_choose_chart">Средние за период · выберите график</string>
+    <string name="stats_no_health">За этот период данных нет</string>
+    <string name="stats_twelve_weeks">За последние 12 недель</string>
+    <string name="stats_no_sets">Нет рабочих подходов за этот период</string>
+    <string name="stats_search">Поиск по упражнениям</string>
 </resources>

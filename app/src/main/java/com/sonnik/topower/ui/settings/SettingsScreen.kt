@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,8 @@ import com.sonnik.topower.ui.LocalRepository
 import com.sonnik.topower.ui.common.ConfirmDialog
 import com.sonnik.topower.ui.common.ScreenScaffold
 import com.sonnik.topower.ui.common.SectionCard
+import com.sonnik.topower.ui.common.CardGap
+import com.sonnik.topower.ui.common.CardHeading
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -117,7 +120,7 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(CardGap),
         ) {
             AppearanceSettings()
             TrainingSettings()
@@ -125,7 +128,7 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
             WidgetSettings()
             PrivacySettings(app)
             SectionCard {
-                Text(stringResource(R.string.backup_title), style = MaterialTheme.typography.titleMedium)
+                CardHeading(stringResource(R.string.backup_title))
                 Text(stringResource(R.string.backup_description), style = MaterialTheme.typography.bodyMedium)
                 Button(
                     onClick = { exportLauncher.launch("SonnikToPower-backup-${fileTimestamp()}.json") },
@@ -142,6 +145,7 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
                     }
                     TextButton(onClick = { deleteUndo = true }) { Text(stringResource(R.string.backup_delete_point)) }
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 OutlinedButton(
                     onClick = { csvLauncher.launch("SonnikToPower-${fileTimestamp()}.csv") },
                     modifier = Modifier.fillMaxWidth(),
@@ -155,7 +159,7 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
             GarminSettings()
             DriveBackupSettings()
             SectionCard {
-                Text(stringResource(R.string.about_title), style = MaterialTheme.typography.titleMedium)
+                CardHeading(stringResource(R.string.about_title))
                 val version = remember {
                     context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
                 }
@@ -165,6 +169,7 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
                 }
                 DiagnosticsButton(app, version)
                 if (Flavor.UPDATE_CHECKS) UpdateSettings()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 // Ссылки открываются в браузере — самому приложению сеть не нужна.
                 val uriHandler = LocalUriHandler.current
                 Text(
@@ -217,7 +222,7 @@ private fun TrainingSettings() {
     val plateauN by settings.plateauSessions.collectAsStateWithLifecycle()
 
     SectionCard {
-        Text(stringResource(R.string.rest_section), style = MaterialTheme.typography.titleMedium)
+        CardHeading(stringResource(R.string.rest_section))
         Text(stringResource(R.string.rest_default), style = MaterialTheme.typography.bodyMedium)
         Stepper(
             value = formatDuration(rest),
@@ -233,7 +238,7 @@ private fun TrainingSettings() {
         )
     }
     SectionCard {
-        Text(stringResource(R.string.plateau_section), style = MaterialTheme.typography.titleMedium)
+        CardHeading(stringResource(R.string.plateau_section))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.plateau_enabled), modifier = Modifier.weight(1f))
             Switch(checked = plateauOn, onCheckedChange = { settings.setPlateauEnabled(it) })
