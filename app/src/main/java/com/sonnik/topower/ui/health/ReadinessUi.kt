@@ -1,6 +1,8 @@
 package com.sonnik.topower.ui.health
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,7 +31,11 @@ import com.sonnik.topower.domain.ReadinessVerdict
 import com.sonnik.topower.domain.formatBig
 import com.sonnik.topower.domain.formatNumber
 import com.sonnik.topower.domain.readiness
-import com.sonnik.topower.ui.LocalRepository
+import com.sonnik.topower.ui.LocalAppSettings
+import com.sonnik.topower.ui.common.formatDateTime
+import com.sonnik.topower.ui.muscles.rememberNow
+import com.sonnik.topower.domain.ReadinessFactor
+import java.time.Instant
 import com.sonnik.topower.ui.common.ChartPoint
 import com.sonnik.topower.ui.common.LineChart
 import com.sonnik.topower.ui.common.SectionCard
@@ -50,33 +57,41 @@ import kotlin.math.roundToInt
  * экран показателей за этот день.
  */
 @Composable
-fun ReadinessCard(onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
-    val repo = LocalRepository.current
-    val days by remember { repo.dao.observeHealthDays() }.collectAsStateWithLifecycle(initialValue = emptyList())
+fun ReadinessCard(days: List<HealthDayEntity>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+    val advice by LocalAppSettings.current.readinessAdvice.collectAsStateWithLifecycle()
     val day = days.maxByOrNull { it.date } ?: return
     val r = remember(days) { readiness(day, days.filter { it.date < day.date }) }
-    val color = r?.let { recoveryColor(it.score / 100f) } ?: MaterialTheme.colorScheme.onSurfaceVariant
+    val today = isToday(day.date)
+    val color = r?.takeIf { today }?.let { recoveryColor(it.score / 100f) } ?: MaterialTheme.colorScheme.onSurfaceVariant
 
     SectionCard(modifier.clickable { onOpen(day.date) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(if (r != null) R.string.health_readiness else R.string.health_day_title), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    r?.let { stringResource(verdictLabel(it.verdict)) }
-                        ?: dayMillis(day.date, ZoneId.systemDefault())?.let { formatDate(it) } ?: day.date,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = color,
-                )
+                val title = when {
+                    r == null -> R.string.health_day_title
+                    today -> R.string.health_readiness
+                    else -> R.string.health_last_readiness
+                }
+                Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+                val date = dayMillis(day.date, ZoneId.systemDefault())?.let { formatDate(it) } ?: day.date
+                Text(date, style = MaterialTheme.typography.labelLarge)
+                r?.let { readinessLabel(it, today, advice) }?.let {
+                    Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = color)
+                }
                 val parts = listOfNotNull(
-                    r?.sleepSec?.let { stringResource(R.string.health_sleep) + " " + formatHoursMinutes(it) },
-                    r?.restingHr?.let { stringResource(R.string.health_rhr) + " " + it },
-                    r?.avgStress?.let { stringResource(R.string.health_stress) + " " + it },
+                    day.sleepSec?.takeIf { it > 0 }?.let { stringResource(R.string.health_sleep) + " " + formatHoursMinutes(it) },
+                    day.restingHr?.takeIf { it > 0 }?.let { stringResource(R.string.health_rhr) + " " + it },
+                    day.avgStress?.let { stringResource(R.string.health_stress) + " " + it },
                     day.steps?.takeIf { it > 0 }?.let { stringResource(R.string.health_steps) + " " + formatBig(it.toDouble()) },
                 )
-                Text(
+                if (parts.isNotEmpty()) Text(
                     parts.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (day.updatedAt > 0) Text(
+                    stringResource(R.string.health_updated, formatDateTime(day.updatedAt)),
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -94,7 +109,10 @@ fun ReadinessCard(onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
 
 /** Оценка готовности за сутки: балл, из каких показателей она сложилась и что её снизило. */
 @Composable
-fun ReadinessDetails(r: Readiness) {
+fun ReadinessDetails(r: Readiness, date: String) {
+    val settings = LocalAppSettings.current
+    val advice by settings.readinessAdvice.collectAsStateWithLifecycle()
+    val today = isToday(date)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             r.score.toString(),
@@ -102,11 +120,13 @@ fun ReadinessDetails(r: Readiness) {
             fontWeight = FontWeight.SemiBold,
             color = recoveryColor(r.score / 100f),
         )
-        Text(
-            stringResource(verdictLabel(r.verdict)),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(start = 12.dp),
-        )
+        readinessLabel(r, today, advice)?.let {
+            Text(
+                stringResource(it),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
     }
     r.sleepSec?.let { DetailLine(stringResource(R.string.health_sleep), formatHoursMinutesLong(it)) }
     r.deepSec?.let { DetailLine(stringResource(R.string.health_deep), formatHoursMinutesLong(it)) }
@@ -126,22 +146,35 @@ fun ReadinessDetails(r: Readiness) {
                 usual(r.hrvPercent?.let { p -> p - 100 }, R.string.health_hrv_above, R.string.health_hrv_below),
         )
     }
-    if (r.issues.isEmpty()) {
-        Text(
-            stringResource(R.string.health_all_normal),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    } else {
-        r.issues.forEach { issue ->
-            Text("• " + stringResource(issueLabel(issue)), style = MaterialTheme.typography.bodyMedium)
-        }
+    r.issues.forEach { issue ->
+        Text("• " + stringResource(issueLabel(issue)), style = MaterialTheme.typography.bodyMedium)
     }
     Text(
         stringResource(R.string.health_formula),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    Row(
+        Modifier.fillMaxWidth().toggleable(advice, role = Role.Switch, onValueChange = settings::setReadinessAdvice),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.health_advice), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = advice, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun isToday(date: String): Boolean =
+    date == Instant.ofEpochMilli(rememberNow()).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+
+/** Вчерашние данные и отдельный показатель не дают совета на сегодня. */
+internal fun readinessLabel(r: Readiness, today: Boolean, advice: Boolean): Int? = when (r.onlyFactor) {
+    ReadinessFactor.SLEEP -> R.string.health_only_sleep
+    ReadinessFactor.RESTING_HR -> R.string.health_only_rhr
+    ReadinessFactor.STRESS -> R.string.health_only_stress
+    ReadinessFactor.HRV -> R.string.health_only_hrv
+    ReadinessFactor.BATTERY -> R.string.health_only_battery
+    null -> if (today && advice) verdictLabel(r.verdict) else null
 }
 
 /** « · на 5 выше обычного», когда отличие от обычного уровня есть. */

@@ -27,12 +27,21 @@
     <string name="warmup_short">W</string>
 
     <!-- Workout home -->
+    <string name="first_workout_title">Your first workout</string>
+    <string name="first_workout_hint">Choose your own exercises or start with a template.</string>
+    <string name="starter_plan">Use a template</string>
+    <string name="starter_name">No equipment</string>
+    <string name="starter_hint">Three exercises with three sets each. Starting saves the template in your log. You can edit it later.</string>
+    <string name="new_session">New workout</string>
+    <string name="start_another">Start another</string>
+    <string name="discard_draft">Discard</string>
+    <string name="discard_draft_title">Discard workout?</string>
+    <string name="discard_draft_text">There are no exercises or entries yet. Remove this empty workout from your history?</string>
     <string name="start_workout_title">Start a workout</string>
     <string name="active_workouts">In progress</string>
     <string name="continue_workout">Continue</string>
     <string name="home_week_title">This week</string>
     <string name="home_streak">%d-week streak</string>
-    <string name="home_no_workouts">time for your first workout</string>
     <string name="home_last_today">last one today</string>
     <string name="home_last_yesterday">last one yesterday</string>
     <string name="home_last_days">last one %d days ago</string>
@@ -68,7 +77,7 @@
     <string name="collapse">Collapse</string>
     <string name="expand">Expand</string>
     <string name="previous_time">Last time: %s</string>
-    <string name="workout_empty_hint">Add exercises to the workout</string>
+    <string name="workout_empty_hint">Add an exercise, then tap “Set” and save your result.</string>
     <string name="workout_finished_at">Finished %s</string>
 
     <!-- Set dialog -->
@@ -232,12 +241,19 @@
     <string name="garmin_part_zones">Heart rate zones</string>
 
     <!-- Sleep and readiness from the watch -->
+    <string name="health_last_readiness">Last readiness score</string>
+    <string name="health_updated">Updated %s</string>
+    <string name="health_only_sleep">Based on sleep only</string>
+    <string name="health_only_rhr">Based on resting heart rate only</string>
+    <string name="health_only_stress">Based on stress only</string>
+    <string name="health_only_hrv">Based on HRV only</string>
+    <string name="health_only_battery">Based on Body Battery only</string>
+    <string name="health_advice">Show advice for today</string>
     <string name="health_readiness">Readiness</string>
     <string name="health_readiness_for">Readiness for %s</string>
     <string name="health_verdict_good">In good shape</string>
     <string name="health_verdict_normal">Normal</string>
     <string name="health_verdict_low">Take it easy</string>
-    <string name="health_all_normal">All readings are normal</string>
     <string name="health_section">Sleep and recovery</string>
     <string name="health_sleep">Sleep</string>
     <string name="health_avg_sleep">Avg. sleep</string>
@@ -462,7 +478,7 @@
     <string name="plateau_enabled">Warn when there is no progress</string>
     <string name="plateau_sessions">Workouts without progress: %d</string>
     <string name="plateau_hint">If no metric (weight, reps, time, distance) improves for this many workouts in a row, the exercise shows a hint on how to increase the load.</string>
-    <string name="notifications_needed">Allow notifications so the rest timer can signal with the screen locked</string>
+    <string name="notifications_needed">The timer is running in the app. To see it on the lock screen, allow notifications in your phone settings.</string>
 
     <!-- Watch data -->
     <string name="watch_title">Smartwatch data</string>
@@ -783,8 +799,7 @@
     <string name="body_type_title">Muscle map</string>
     <string name="body_male">Male</string>
     <string name="body_female">Female</string>
-    <string name="body_question_title">Your sex</string>
-    <string name="body_question_text">Used only for the muscle map — a male or female figure. You can change it in Settings → Appearance.</string>
+    <string name="body_question_title">Muscle map silhouette</string>
     <string name="body_male_answer">Male</string>
     <string name="body_female_answer">Female</string>
     <string name="measure_title">Body measurements</string>

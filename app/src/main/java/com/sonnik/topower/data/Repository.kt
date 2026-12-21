@@ -136,6 +136,21 @@ class Repository(
 
     // ---- Тренировки ----
 
+    /** Создаём план и тренировку вместе. Уже имеющиеся упражнения не переименовываем. */
+    suspend fun startStarterWorkout(name: String, russian: Boolean): String = seedLock.withLock {
+        db.withTransaction {
+            val existing = dao.allExercises().filterNot { it.archived }
+            val ids = STARTER_EXERCISES.map { move ->
+                existing.firstOrNull {
+                    it.name.equals(move.nameRu, ignoreCase = true) || it.name.equals(move.nameEn, ignoreCase = true)
+                }?.id ?: move.toEntity(russian).also { dao.upsertExercise(it) }.id
+            }
+            val templateId = createTemplate(name)
+            addExercisesToTemplate(templateId, ids)
+            startWorkout(templateId)
+        }
+    }
+
     suspend fun startWorkout(templateId: String?): String = db.withTransaction {
         val workout = WorkoutEntity(bodyWeight = dao.lastBodyWeight())
         dao.upsertWorkout(workout)

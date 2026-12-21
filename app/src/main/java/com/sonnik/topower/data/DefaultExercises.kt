@@ -56,6 +56,8 @@ data class DefaultExercise(
     )
 }
 
+private val PLANK = DefaultExercise("Планка", "Plank", setOf(ABS), trackReps = false, trackWeight = false, trackTime = true, useBodyWeight = true)
+
 val DEFAULT_EXERCISES = listOf(
     DefaultExercise("Отжимания на упорах", "Push-ups on handles", setOf(CHEST, TRICEPS, FRONT_DELTS, SERRATUS), useBodyWeight = true),
     DefaultExercise("Разводка гантелей на скамье", "Dumbbell bench fly", setOf(CHEST), equipmentType = EquipmentType.DUMBBELL),
@@ -68,8 +70,15 @@ val DEFAULT_EXERCISES = listOf(
     DefaultExercise("Подтягивания прямым широким хватом", "Wide-grip pull-ups", setOf(LATS, TERES_MAJOR, BRACHIALIS), useBodyWeight = true),
     DefaultExercise("Средняя дельта с эспандером", "Band lateral raise", setOf(SIDE_DELTS), equipmentType = EquipmentType.BAND),
     DefaultExercise("Пресс с роликом", "Ab wheel rollout", setOf(ABS), useBodyWeight = true),
-    DefaultExercise("Планка", "Plank", setOf(ABS), trackReps = false, trackWeight = false, trackTime = true, useBodyWeight = true),
+    PLANK,
     DefaultExercise("Прыжки на скакалке", "Jump rope", setOf(CALVES), trackReps = false, trackWeight = false, trackTime = true),
+)
+
+/** Готовый план для первого запуска. В справочник попадает только при выборе плана. */
+val STARTER_EXERCISES = listOf(
+    DefaultExercise("Приседания без веса", "Bodyweight squats", setOf(QUADS, GLUTES), trackWeight = false, useBodyWeight = true),
+    DefaultExercise("Отжимания от пола", "Push-ups", setOf(CHEST, TRICEPS, FRONT_DELTS), trackWeight = false, useBodyWeight = true),
+    PLANK,
 )
 
 private val DB = EquipmentType.DUMBBELL

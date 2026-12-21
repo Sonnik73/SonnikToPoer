@@ -104,18 +104,6 @@ fun WorkoutScreen(
     val items by remember(workoutId) { repo.dao.observeWorkoutExercises(workoutId) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
-    // Уведомления нужны таймеру отдыха при заблокированном экране (Android 13+).
-    val context = LocalContext.current
-    val notificationsMsg = stringResource(R.string.notifications_needed)
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) Toast.makeText(context, notificationsMsg, Toast.LENGTH_LONG).show()
-    }
-    LaunchedEffect(Unit) {
-        if (!RestTimer.canNotify(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
-
     var finishing by remember { mutableStateOf(false) }
 
     ScreenScaffold(
@@ -248,6 +236,10 @@ private fun WorkoutContent(
     val maxHr by settings.maxHeartRate.collectAsStateWithLifecycle()
     val restTimer = LocalRestTimer.current
     val defaultRest by settings.defaultRestSec.collectAsStateWithLifecycle()
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) restTimer.refreshNotification()
+        else Toast.makeText(context, R.string.notifications_needed, Toast.LENGTH_LONG).show()
+    }
     val plateauEnabled by settings.plateauEnabled.collectAsStateWithLifecycle()
     val plateauSessions by settings.plateauSessions.collectAsStateWithLifecycle()
     val newRecordMsg = stringResource(R.string.new_record)
@@ -448,6 +440,12 @@ private fun WorkoutContent(
                 val exercise = state.item.exercise
                 if (state.set == null && workout.finishedAt == null) {
                     restTimer.start(exercise.id, exercise.name, exercise.restSec ?: defaultRest)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !RestTimer.canNotify(context) && !settings.askedForTimerNotifications
+                    ) {
+                        settings.askedForTimerNotifications = true
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 }
                 val score = setScore(
                     SetRecord(

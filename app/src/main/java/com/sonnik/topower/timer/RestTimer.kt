@@ -54,6 +54,11 @@ class RestTimer(private val context: Context) {
         schedule(state)
     }
 
+    /** Разрешение дали во время отсчёта. Будильник уже установлен при старте. */
+    fun refreshNotification() {
+        _state.value?.takeIf { it.endAt > System.currentTimeMillis() }?.let { showCountdown(it) }
+    }
+
     /** После перезагрузки будильники пропадают: ставим заново, если отдых ещё идёт. */
     fun rescheduleAfterBoot(now: Long = System.currentTimeMillis()) {
         val current = _state.value ?: return

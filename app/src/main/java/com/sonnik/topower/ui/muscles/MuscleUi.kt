@@ -66,6 +66,7 @@ import com.sonnik.topower.domain.weeklySets
 import com.sonnik.topower.reminders.muscleStatuses
 import com.sonnik.topower.domain.recoveredFraction
 import com.sonnik.topower.domain.state
+import com.sonnik.topower.ui.LocalAppSettings
 import com.sonnik.topower.ui.LocalRepository
 import com.sonnik.topower.ui.common.SectionCard
 import kotlinx.coroutines.Dispatchers
@@ -353,7 +354,17 @@ fun MuscleStatusCard(modifier: Modifier = Modifier) {
             )
             MuscleGuideButton { guide = true }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val settings = LocalAppSettings.current
+        val asked by settings.bodyTypeAsked.collectAsStateWithLifecycle()
+        if (!asked) {
+            Text(stringResource(R.string.body_question_title), style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(false, { settings.setFemaleBody(false) }, label = { Text(stringResource(R.string.body_male_answer)) })
+                FilterChip(false, { settings.setFemaleBody(true) }, label = { Text(stringResource(R.string.body_female_answer)) })
+                TextButton(onClick = { settings.setBodyTypeAsked(true) }) { Text(stringResource(R.string.update_later)) }
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = !volumeMode,
                 onClick = { volumeMode = false },

@@ -57,6 +57,18 @@ class WatchWidgetTest {
     /** 14:35 сегодня — время последней синхронизации в тестах. */
     private val syncedAt = today.atTime(14, 35).atZone(zone).toInstant().toEpochMilli()
 
+    @Test fun yesterdayAndHiddenAdviceShowDateInsteadOfVerdict() {
+        val yesterday = today.minusDays(1)
+        val older = watchWidgetModel(context, baseline(yesterday) + fullDay(yesterday))
+        assertEquals(formatDate(dayMillis(yesterday.toString(), zone)!!), older.subtitle)
+        val sleep = watchWidgetModel(context, listOf(day(today) { copy(sleepSec = 8 * 3600) }))
+        assertEquals(context.getString(R.string.health_only_sleep), sleep.subtitle)
+        val app = context.applicationContext as com.sonnik.topower.SonnikApp
+        app.settings.setReadinessAdvice(false)
+        val hidden = watchWidgetModel(context, baseline(today) + fullDay(today))
+        assertEquals(formatDate(dayMillis(today.toString(), zone)!!), hidden.subtitle)
+    }
+
     private fun day(date: LocalDate, fill: HealthDayEntity.() -> HealthDayEntity = { this }) =
         HealthDayEntity(date = date.toString()).fill()
 

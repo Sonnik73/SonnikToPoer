@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -91,10 +93,14 @@ private fun StepperField(
             onValueChange = onValueChange,
             label = label,
             decimal = decimal,
-            supportingText = supportingText,
+            allowNegative = allowNegative,
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = { bump(step) }) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.increase)) }
+    }
+    // Длинная подсказка занимает всю строку, не сжимая поле между кнопками.
+    if (supportingText != null) {
+        Text(supportingText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -192,6 +198,8 @@ fun SetDialog(
     }
 
     AlertDialog(
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
         onDismissRequest = { close() },
         title = {
             Column {

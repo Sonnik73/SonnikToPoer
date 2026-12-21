@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -47,6 +48,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 import org.junit.Assume.assumeTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.rules.TestName
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -70,6 +75,9 @@ class ScreenshotTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
+    @get:Rule
+    val testName = TestName()
+
     @Before
     fun seed() {
         // Тесты интерфейса идут вместе с остальными — регрессии экранов видны в каждом CI-прогоне.
@@ -78,6 +86,8 @@ class ScreenshotTest {
         val app = ApplicationProvider.getApplicationContext<SonnikApp>()
         // Без запросов к GitHub: окна обновлений тесты показывают сами.
         app.updates.setEnabled(false)
+        // Первый запуск проверяем на чистой базе с настоящим стандартным справочником.
+        if (testName.methodName.startsWith("firstLaunch")) return
         // Вопрос о схеме мышц тесты показывают сами.
         app.settings.setBodyTypeAsked(true)
         // Приложение при старте само заполняет упражнения в главном потоке. Блокировать его
@@ -94,6 +104,69 @@ class ScreenshotTest {
             Thread.sleep(5)
         }
         return runBlocking { job.await() }
+    }
+
+    @Test fun firstLaunchTemplateAndResume() {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        shadowOf(app).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        shoot("51-first-launch") {
+            waitText("Первая тренировка")
+            listOf("Начать тренировку", "Готовый шаблон", "Восстановить из копии").forEach {
+                compose.onAllNodesWithText(it)[0].assertIsDisplayed()
+            }
+        }
+        click("Готовый шаблон")
+        waitText("Без инвентаря")
+        click("Отмена")
+        assertTrue(inBackground { app.repository.dao.allTemplates().isEmpty() })
+        assertTrue(inBackground { app.repository.dao.allWorkouts().isEmpty() })
+        click("Готовый шаблон")
+        shoot("52-starter") { waitText("Отжимания от пола") }
+        click("Начать")
+        waitText("Приседания без веса")
+        assertFalse(app.settings.askedForTimerNotifications)
+        click("Подход")
+        shoot("55-first-set") { waitText("Новый подход") }
+        compose.onAllNodesWithContentDescription("Увеличить")[0].performClick()
+        click("Сохранить")
+        waitText("Отдых · Приседания без веса")
+        assertTrue(app.settings.askedForTimerNotifications)
+        compose.onAllNodesWithContentDescription("Назад")[0].performClick()
+        waitText("Подходов: 1", substring = true)
+        shoot("53-resume") { waitText("Начать другую") }
+        openActiveWorkout()
+        waitText("Приседания без веса")
+        assertEquals(1, inBackground { app.repository.dao.allWorkouts().size })
+        assertEquals(1, inBackground { app.repository.dao.allSets().size })
+    }
+
+    @Test fun firstLaunchCancelEmptyWorkout() {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        waitText("Начать тренировку")
+        click("Позже")
+        assertTrue(app.settings.bodyTypeAsked.value)
+        click("Начать тренировку")
+        waitText("Добавить упражнение")
+        assertFalse(app.settings.askedForTimerNotifications)
+        compose.onAllNodesWithContentDescription("Назад")[0].performClick()
+        waitText("Продолжить")
+        click("Отменить")
+        waitText("Отменить тренировку?")
+        click("Отмена")
+        assertEquals(1, inBackground { app.repository.dao.allWorkouts().size })
+        click("Отменить")
+        waitText("Отменить тренировку?")
+        compose.onAllNodesWithText("Отменить").onLast().performClick()
+        waitText("Первая тренировка")
+        assertTrue(inBackground { app.repository.dao.allWorkouts().isEmpty() })
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h640dp-xhdpi")
+    fun firstLaunchEnglish() = shoot("54-first-launch-en") {
+        waitText("Your first workout")
+        compose.onAllNodesWithText("Use a template")[0].assertIsDisplayed()
+        compose.onAllNodesWithText("Restore from a backup")[0].assertIsDisplayed()
     }
 
     @Test fun home() = shoot("01-home") { waitText("Можно тренировать", substring = true) }
@@ -190,6 +263,17 @@ class ScreenshotTest {
             compose.onAllNodesWithText("История").fetchSemanticsNodes()
                 .count { it.boundsInRoot.left >= 0f && it.boundsInRoot.left < width } >= 2
         }
+    }
+
+    @Test fun historyDoesNotRequestNotifications() {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        shadowOf(app).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        tab("History")
+        waitText("Упражнений: 1 · Подходов: 3", substring = true)
+        compose.onAllNodesWithText("Упражнений: 1 · Подходов: 3", substring = true)[0].performClick()
+        waitText("Завершена", substring = true)
+        assertFalse(app.settings.askedForTimerNotifications)
+        assertTrue(app.restTimer.state.value == null)
     }
 
     @Test fun history() = shoot("03-history") {
@@ -324,7 +408,7 @@ class ScreenshotTest {
 
     @Test fun bodyQuestion() = shoot("34-body-question") {
         ApplicationProvider.getApplicationContext<SonnikApp>().settings.setBodyTypeAsked(false)
-        waitText("Ваш пол")
+        waitText("Силуэт на схеме мышц")
     }
 
     @Test fun measurements() = shoot("36-measurements") {
@@ -374,7 +458,7 @@ class ScreenshotTest {
         val app = ApplicationProvider.getApplicationContext<SonnikApp>()
         inBackground { seedGarminData(app.repository, app.settings) }
         // Карточка стоит ниже схемы мышц и собирается, только когда её прокрутили в кадр.
-        listWith("Состояние мышц").performScrollToNode(hasText("Провести замеры"))
+        listWith("Состояние мышц").performScrollToNode(hasText("Обновлено ", substring = true))
         waitText("Пульс покоя 53", substring = true)
     }
 
@@ -410,7 +494,7 @@ class ScreenshotTest {
     @Test fun healthDay() = shoot("45-health-day") {
         val app = ApplicationProvider.getApplicationContext<SonnikApp>()
         inBackground { seedGarminData(app.repository, app.settings) }
-        listWith("Состояние мышц").performScrollToNode(hasText("Провести замеры"))
+        listWith("Состояние мышц").performScrollToNode(hasText("Обновлено ", substring = true))
         waitText("Шаги", substring = true)
         click("Готовность")
         waitText("Активность за день")
@@ -419,7 +503,7 @@ class ScreenshotTest {
     @Test fun healthSleep() = shoot("46-health-sleep") {
         val app = ApplicationProvider.getApplicationContext<SonnikApp>()
         inBackground { seedGarminData(app.repository, app.settings) }
-        listWith("Состояние мышц").performScrollToNode(hasText("Провести замеры"))
+        listWith("Состояние мышц").performScrollToNode(hasText("Обновлено ", substring = true))
         waitText("Шаги", substring = true)
         click("Готовность")
         waitText("Активность за день")
@@ -430,7 +514,7 @@ class ScreenshotTest {
     @Test fun healthPulse() = shoot("48-health-pulse") {
         val app = ApplicationProvider.getApplicationContext<SonnikApp>()
         inBackground { seedGarminData(app.repository, app.settings) }
-        listWith("Состояние мышц").performScrollToNode(hasText("Провести замеры"))
+        listWith("Состояние мышц").performScrollToNode(hasText("Обновлено ", substring = true))
         waitText("Шаги", substring = true)
         click("Готовность")
         waitText("Активность за день")
@@ -469,11 +553,9 @@ class ScreenshotTest {
         waitText("Рекорд", substring = true)
     }
 
-    /** Кнопка «Продолжить» ниже карточки мышц — сначала прокручиваем к ней. */
     private fun openActiveWorkout() {
-        waitText("Можно тренировать", substring = true)
-        listWith("Состояние мышц").performScrollToNode(hasText("Продолжить"))
-        click("Продолжить")
+        waitText("Продолжить")
+        compose.onAllNodesWithText("Продолжить")[0].assertIsDisplayed().performClick()
     }
 
     /**

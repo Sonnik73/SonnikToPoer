@@ -24,12 +24,21 @@
     <string name="warmup">Разминка</string>
     <string name="warmup_short">Р</string>
 
+    <string name="first_workout_title">Первая тренировка</string>
+    <string name="first_workout_hint">Выберите упражнения сами или начните по шаблону.</string>
+    <string name="starter_plan">Готовый шаблон</string>
+    <string name="starter_name">Без инвентаря</string>
+    <string name="starter_hint">Три упражнения по три подхода. При старте шаблон сохранится в дневнике. План можно изменить.</string>
+    <string name="new_session">Новая тренировка</string>
+    <string name="start_another">Начать другую</string>
+    <string name="discard_draft">Отменить</string>
+    <string name="discard_draft_title">Отменить тренировку?</string>
+    <string name="discard_draft_text">Здесь ещё нет упражнений и записей. Удалить пустую тренировку из истории?</string>
     <string name="start_workout_title">Начать тренировку</string>
     <string name="active_workouts">Идёт тренировка</string>
     <string name="continue_workout">Продолжить</string>
     <string name="home_week_title">На этой неделе</string>
     <string name="home_streak">серия %d нед. подряд</string>
-    <string name="home_no_workouts">пора начать первую тренировку</string>
     <string name="home_last_today">последняя — сегодня</string>
     <string name="home_last_yesterday">последняя — вчера</string>
     <string name="home_last_days">последняя — %d дн. назад</string>
@@ -66,7 +75,7 @@
     <string name="collapse">Свернуть</string>
     <string name="expand">Развернуть</string>
     <string name="previous_time">Прошлый раз: %s</string>
-    <string name="workout_empty_hint">Добавьте упражнения в тренировку</string>
+    <string name="workout_empty_hint">Добавьте упражнение. Затем нажмите «Подход» и сохраните результат.</string>
     <string name="workout_finished_at">Завершена %s</string>
 
     <string name="set_title">Подход %d</string>
@@ -224,12 +233,19 @@
     <string name="garmin_part_zones">Зоны пульса</string>
 
     <!-- Сон и готовность по данным часов -->
+    <string name="health_last_readiness">Последняя оценка</string>
+    <string name="health_updated">Обновлено %s</string>
+    <string name="health_only_sleep">Оценка только по сну</string>
+    <string name="health_only_rhr">Оценка только по пульсу покоя</string>
+    <string name="health_only_stress">Оценка только по стрессу</string>
+    <string name="health_only_hrv">Оценка только по HRV</string>
+    <string name="health_only_battery">Оценка только по Body Battery</string>
+    <string name="health_advice">Показывать советы на сегодня</string>
     <string name="health_readiness">Готовность</string>
     <string name="health_readiness_for">Готовность за %s</string>
     <string name="health_verdict_good">В форме</string>
     <string name="health_verdict_normal">Норма</string>
     <string name="health_verdict_low">Лучше полегче</string>
-    <string name="health_all_normal">Все показатели в норме</string>
     <string name="health_section">Сон и восстановление</string>
     <string name="health_sleep">Сон</string>
     <string name="health_avg_sleep">Сон в среднем</string>
@@ -452,7 +468,7 @@
     <string name="plateau_enabled">Предупреждать, если нет роста</string>
     <string name="plateau_sessions">Тренировок без роста: %d</string>
     <string name="plateau_hint">Если столько тренировок подряд ни один показатель (вес, повторения, время, дистанция) не вырос, у упражнения появится подсказка, как увеличить нагрузку.</string>
-    <string name="notifications_needed">Разрешите уведомления, чтобы таймер отдыха срабатывал при заблокированном экране</string>
+    <string name="notifications_needed">Таймер работает в приложении. Для уведомлений на заблокированном экране разрешите их в настройках телефона.</string>
 
     <string name="watch_title">Данные с часов</string>
     <string name="watch_hint">Внесите показатели тренировки со смарт-часов. Все поля необязательные.</string>
@@ -774,8 +790,7 @@
     <string name="body_type_title">Схема мышц</string>
     <string name="body_male">Мужская</string>
     <string name="body_female">Женская</string>
-    <string name="body_question_title">Ваш пол</string>
-    <string name="body_question_text">Нужен только для схемы мышц — мужской или женский силуэт. Изменить можно в настройках, в разделе «Оформление».</string>
+    <string name="body_question_title">Силуэт на схеме мышц</string>
     <string name="body_male_answer">Мужской</string>
     <string name="body_female_answer">Женский</string>
     <string name="measure_title">Замеры тела</string>

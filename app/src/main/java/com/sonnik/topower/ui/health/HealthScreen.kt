@@ -97,7 +97,7 @@ fun HealthScreen(date: String, onBack: () -> Unit, openWorkout: (String) -> Unit
                     onNext = { selected = available[index + 1] },
                 )
             }
-            readiness?.let { r -> section(R.string.health_readiness) { ReadinessDetails(r) } }
+            readiness?.let { r -> section(R.string.health_readiness) { ReadinessDetails(r, current) } }
             if (hasAny(day.steps, day.distanceM, day.floorsUp, day.floorsDown, day.activeKcal, day.totalKcal, day.restingKcal, day.moderateMin, day.vigorousMin, day.sedentaryMin, day.activeMin, day.highlyActiveMin)) {
                 section(R.string.health_section_activity) { ActivitySection(day) }
             }

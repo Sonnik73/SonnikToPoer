@@ -77,7 +77,7 @@ class SonnikApp : Application() {
         // Виджет «Данные с часов» перерисовывается, когда синхронизация с Garmin или импорт копии
         // меняют показатели. Первые данные включают его в списке виджетов.
         appScope.launch {
-            repository.dao.observeHealthDays()
+            combine(repository.dao.observeHealthDays(), settings.readinessAdvice) { days, _ -> days }
                 .collectLatest { days ->
                     delay(300) // одна синхронизация записывает показатели много раз подряд
                     if (days.isEmpty()) return@collectLatest

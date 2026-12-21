@@ -61,8 +61,25 @@ interface AppDao {
     )
     fun observeWorkoutSummaries(): Flow<List<WorkoutSummary>>
 
-    @Query("SELECT * FROM workouts WHERE finishedAt IS NULL ORDER BY startedAt DESC")
-    fun observeActiveWorkouts(): Flow<List<WorkoutEntity>>
+    /** Последний записанный подход важнее порядка упражнений в плане. */
+    @Query(
+        """SELECT w.id, w.startedAt,
+             (SELECT COUNT(*) FROM sets s JOIN workout_exercises we ON we.id = s.workoutExerciseId
+                WHERE we.workoutId = w.id) AS setCount,
+             (SELECT e.name FROM workout_exercises we JOIN exercises e ON e.id = we.exerciseId
+                LEFT JOIN sets s ON s.workoutExerciseId = we.id
+                WHERE we.workoutId = w.id ORDER BY s.createdAt DESC, we.position, s.position DESC LIMIT 1) AS exerciseName,
+             """ + EMPTY_DRAFT + """ AS canDiscard
+           FROM workouts w WHERE w.finishedAt IS NULL
+           ORDER BY MAX(w.updatedAt, COALESCE((SELECT MAX(s.createdAt) FROM sets s
+             JOIN workout_exercises we ON we.id = s.workoutExerciseId WHERE we.workoutId = w.id), w.startedAt)) DESC,
+             w.startedAt DESC, w.id"""
+    )
+    fun observeActiveWorkouts(): Flow<List<ActiveWorkout>>
+
+    /** Проверяем ещё раз в момент удаления. За время показа диалога запись могла измениться. */
+    @Query("DELETE FROM workouts WHERE id = :id AND id IN (SELECT w.id FROM workouts w WHERE w.id = :id AND " + EMPTY_DRAFT + ")")
+    suspend fun discardEmptyWorkout(id: String): Int
 
     @Query("SELECT * FROM workouts WHERE id = :id")
     fun observeWorkout(id: String): Flow<WorkoutEntity?>
@@ -389,6 +406,22 @@ interface AppDao {
     @Query("DELETE FROM watch_activities") suspend fun clearWatchActivities()
     @Query("DELETE FROM day_curves") suspend fun clearDayCurves()
 }
+
+data class ActiveWorkout(
+    val id: String,
+    val startedAt: Long,
+    val setCount: Int,
+    val exerciseName: String?,
+    val canDiscard: Boolean,
+)
+
+/** Не удаляем через быструю отмену упражнения, заметки, записи с часов или введённый вес. */
+private const val EMPTY_DRAFT =
+    """(w.finishedAt IS NULL AND w.note = '' AND w.bodyWeight IS NULL AND w.garminActivityId IS NULL
+       AND w.watchDurationSec IS NULL AND w.calories IS NULL AND w.avgHeartRate IS NULL
+       AND w.maxHeartRate IS NULL AND w.hrZones IS NULL
+       AND NOT EXISTS (SELECT 1 FROM workout_exercises we WHERE we.workoutId = w.id)
+       AND NOT EXISTS (SELECT 1 FROM hr_curves hc WHERE hc.workoutId = w.id))"""
 
 data class BackupCounts(val workouts: Int, val measurements: Int)
 

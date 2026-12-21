@@ -7,12 +7,16 @@ import kotlin.math.roundToInt
 /** Что снизило оценку — для короткого пояснения под баллом. */
 enum class ReadinessIssue { SLEEP_SHORT, RHR_HIGH, STRESS_HIGH, HRV_LOW, BATTERY_LOW }
 
+enum class ReadinessFactor { SLEEP, RESTING_HR, STRESS, HRV, BATTERY }
+
 enum class ReadinessVerdict { GOOD, NORMAL, LOW }
 
 /** Готовность организма по суткам: балл и показатели, из которых он сложился. */
 data class Readiness(
     /** От 0 до 100. */
     val score: Int,
+    /** Единственный фактический вклад в балл. Сырые значения без базы не считаются. */
+    val onlyFactor: ReadinessFactor?,
     val sleepSec: Int? = null,
     val deepSec: Int? = null,
     val remSec: Int? = null,
@@ -66,15 +70,15 @@ fun readiness(day: HealthDayEntity, previous: List<HealthDayEntity>): Readiness?
     val hrvPercent = if (hrv != null && hrvBaseline != null && hrvBaseline > 0) (hrv * 100.0 / hrvBaseline).roundToInt() else null
 
     // Показатель → его вес и оценка.
-    val parts = ArrayList<Pair<Int, Int>>()
-    sleepSec?.let { parts += 40 to ((it / 3600.0 - 4.0) / 3.5 * 100.0).coerceIn(0.0, 100.0).roundToInt() }
-    rhrDelta?.let { parts += 25 to (100 - maxOf(0, it) * 10).coerceIn(0, 100) }
-    stress?.let { parts += 15 to (100 - (it - 15) * 80.0 / 35.0).coerceIn(0.0, 100.0).roundToInt() }
-    hrvPercent?.let { parts += 10 to (20 + (it - 85) * 80.0 / 10.0).coerceIn(0.0, 100.0).roundToInt() }
-    battery?.let { parts += 10 to (20 + (it - 40) * 80.0 / 50.0).coerceIn(0.0, 100.0).roundToInt() }
+    val parts = linkedMapOf<ReadinessFactor, Pair<Int, Int>>()
+    sleepSec?.let { parts[ReadinessFactor.SLEEP] = 40 to ((it / 3600.0 - 4.0) / 3.5 * 100.0).coerceIn(0.0, 100.0).roundToInt() }
+    rhrDelta?.let { parts[ReadinessFactor.RESTING_HR] = 25 to (100 - maxOf(0, it) * 10).coerceIn(0, 100) }
+    stress?.let { parts[ReadinessFactor.STRESS] = 15 to (100 - (it - 15) * 80.0 / 35.0).coerceIn(0.0, 100.0).roundToInt() }
+    hrvPercent?.let { parts[ReadinessFactor.HRV] = 10 to (20 + (it - 85) * 80.0 / 10.0).coerceIn(0.0, 100.0).roundToInt() }
+    battery?.let { parts[ReadinessFactor.BATTERY] = 10 to (20 + (it - 40) * 80.0 / 50.0).coerceIn(0.0, 100.0).roundToInt() }
     // Пульс покоя без истории не с чем сравнить: если другого ничего нет, оценки не будет.
     if (parts.isEmpty()) return null
-    val score = parts.sumOf { (weight, value) -> weight * value }.toDouble().div(parts.sumOf { it.first }).roundToInt().coerceIn(0, 100)
+    val score = parts.values.sumOf { (weight, value) -> weight * value }.toDouble().div(parts.values.sumOf { it.first }).roundToInt().coerceIn(0, 100)
 
     val issues = buildList {
         if (sleepSec != null && sleepSec < SHORT_SLEEP_SEC) add(ReadinessIssue.SLEEP_SHORT)
@@ -85,6 +89,7 @@ fun readiness(day: HealthDayEntity, previous: List<HealthDayEntity>): Readiness?
     }
     return Readiness(
         score = score,
+        onlyFactor = parts.keys.singleOrNull(),
         sleepSec = sleepSec,
         deepSec = day.deepSec,
         remSec = day.remSec,

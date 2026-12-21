@@ -37,7 +37,7 @@ class AppSettings(context: Context) {
     private val _femaleBody = MutableStateFlow(prefs.getBoolean(KEY_FEMALE_BODY, false))
     val femaleBody: StateFlow<Boolean> = _femaleBody.asStateFlow()
 
-    /** Вопрос «пол для схемы мышц» уже задан (один раз — при первом запуске или после обновления). */
+    /** Силуэт выбран или пользователь отложил выбор до открытия настроек. */
     private val _bodyTypeAsked = MutableStateFlow(prefs.getBoolean(KEY_BODY_ASKED, false))
     val bodyTypeAsked: StateFlow<Boolean> = _bodyTypeAsked.asStateFlow()
 
@@ -107,6 +107,19 @@ class AppSettings(context: Context) {
         get() = prefs.getInt(KEY_EXERCISE_PACK, 0)
         set(value) = prefs.edit().putInt(KEY_EXERCISE_PACK, value).apply()
 
+    private val _readinessAdvice = MutableStateFlow(prefs.getBoolean(KEY_READINESS_ADVICE, true))
+    val readinessAdvice = _readinessAdvice.asStateFlow()
+
+    fun setReadinessAdvice(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_READINESS_ADVICE, enabled).apply()
+        _readinessAdvice.value = enabled
+    }
+
+    /** После отказа не повторяем системный запрос при каждом подходе или запуске. */
+    var askedForTimerNotifications: Boolean
+        get() = prefs.getBoolean(KEY_TIMER_PERMISSION, false)
+        set(value) = prefs.edit().putBoolean(KEY_TIMER_PERMISSION, value).apply()
+
     fun setDefaultRestSec(value: Int) {
         val v = value.coerceIn(MIN_REST_SEC, MAX_REST_SEC)
         prefs.edit().putInt(KEY_REST, v).apply()
@@ -166,6 +179,8 @@ class AppSettings(context: Context) {
         const val MIN_IDLE_DAYS = 1
         const val MAX_IDLE_DAYS = 30
 
+        private const val KEY_READINESS_ADVICE = "readiness_advice"
+        private const val KEY_TIMER_PERMISSION = "timer_permission_asked"
         private const val KEY_REST = "default_rest_sec"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_THEME_PALETTE = "theme_palette"

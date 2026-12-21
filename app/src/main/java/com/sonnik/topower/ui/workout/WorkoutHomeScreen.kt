@@ -1,24 +1,19 @@
 package com.sonnik.topower.ui.workout
 
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.res.pluralStringResource
-import com.sonnik.topower.domain.weekStart
-import com.sonnik.topower.domain.weekStreak
-import com.sonnik.topower.ui.theme.isAppInDarkTheme
-import java.time.Instant
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
+import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,19 +21,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.platform.LocalContext
-import android.widget.Toast
-import androidx.compose.material3.Button
-import com.sonnik.topower.ui.common.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +37,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,30 +47,27 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonnik.topower.R
 import com.sonnik.topower.data.TemplateSummary
+import com.sonnik.topower.domain.Muscle
+import com.sonnik.topower.domain.MuscleStatus
+import com.sonnik.topower.domain.blockingMuscles
+import com.sonnik.topower.domain.hoursLeft
+import com.sonnik.topower.domain.templateReadiness
+import com.sonnik.topower.reminders.muscleStatuses
 import com.sonnik.topower.ui.LocalRepository
+import com.sonnik.topower.ui.common.Card
+import com.sonnik.topower.ui.common.ConfirmDialog
 import com.sonnik.topower.ui.common.ScreenScaffold
+import com.sonnik.topower.ui.common.SectionTitle
+import com.sonnik.topower.ui.common.TextInputDialog
 import com.sonnik.topower.ui.health.ReadinessCard
 import com.sonnik.topower.ui.measurements.MeasurementsCard
 import com.sonnik.topower.ui.muscles.MuscleStatusCard
 import com.sonnik.topower.ui.muscles.muscleName
-import com.sonnik.topower.ui.muscles.rememberNow
-import com.sonnik.topower.domain.Muscle
-import com.sonnik.topower.domain.MuscleStatus
-import com.sonnik.topower.domain.blockingMuscles
-import com.sonnik.topower.domain.templateReadiness
 import com.sonnik.topower.ui.muscles.recoveryColor
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.graphics.Color
+import com.sonnik.topower.ui.muscles.rememberNow
+import com.sonnik.topower.ui.settings.rememberBackupPicker
 import kotlin.math.roundToInt
-import com.sonnik.topower.domain.hoursLeft
-import com.sonnik.topower.reminders.muscleStatuses
-import com.sonnik.topower.ui.common.SectionTitle
-import com.sonnik.topower.ui.common.TextInputDialog
-import com.sonnik.topower.ui.common.formatDateTime
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @Composable
@@ -89,8 +78,14 @@ fun WorkoutHomeScreen(
 ) {
     val repo = LocalRepository.current
     val scope = rememberCoroutineScope()
-    val active by remember { repo.dao.observeActiveWorkouts() }.collectAsStateWithLifecycle(emptyList())
-    val templates by remember { repo.dao.observeTemplateSummaries() }.collectAsStateWithLifecycle(emptyList())
+    val sessions by remember { repo.dao.observeActiveWorkouts() }.collectAsStateWithLifecycle(initialValue = null)
+    val dates by remember { repo.dao.observeWorkoutDates() }.collectAsStateWithLifecycle(initialValue = null)
+    val plans by remember { repo.dao.observeTemplateSummaries() }.collectAsStateWithLifecycle(initialValue = null)
+    val templates = plans.orEmpty()
+    val days by remember { repo.dao.observeHealthDays() }.collectAsStateWithLifecycle(emptyList())
+    val pickBackup = rememberBackupPicker()
+    var showStarter by rememberSaveable { mutableStateOf(false) }
+    var discardId by rememberSaveable { mutableStateOf<String?>(null) }
     var newTemplateDialog by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val names = Muscle.entries.associateWith { muscleName(it) }
@@ -116,12 +111,12 @@ fun WorkoutHomeScreen(
 
     // Пока тренировка создаётся, повторное нажатие не создаёт вторую.
     var starting by remember { mutableStateOf(false) }
-    fun start(templateId: String?) {
+    fun start(create: suspend () -> String) {
         if (starting) return
         starting = true
-        scope.launch {
+        scope.launch(Dispatchers.Main.immediate) {
             try {
-                openWorkout(repo.startWorkout(templateId))
+                openWorkout(create())
             } finally {
                 starting = false
             }
@@ -129,6 +124,10 @@ fun WorkoutHomeScreen(
     }
 
     ScreenScaffold(title = stringResource(R.string.nav_workout), showSettings = true) { padding ->
+        // До первого ответа Room не показываем действия для пустого дневника.
+        val active = sessions ?: return@ScreenScaffold
+        val workoutDates = dates ?: return@ScreenScaffold
+        if (plans == null) return@ScreenScaffold
         LazyColumn(
             Modifier
                 .fillMaxSize()
@@ -136,32 +135,24 @@ fun WorkoutHomeScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { WeekHero(onStart = { start(null) }) }
-            item { MuscleStatusCard() }
-            // Показатели часов за последние сутки; без синхронизации с Garmin карточки нет.
-            item { ReadinessCard(onOpen = openHealth) }
-            item { MeasurementsCard() }
-            if (active.isNotEmpty()) {
-                item { SectionTitle(stringResource(R.string.active_workouts)) }
-                items(active, key = { "active-" + it.id }) { workout ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { openWorkout(workout.id) },
-                    ) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(R.string.started_at, formatDateTime(workout.startedAt)),
-                                modifier = Modifier.weight(1f),
-                            )
-                            Button(onClick = { openWorkout(workout.id) }) {
-                                Text(stringResource(R.string.continue_workout))
-                            }
-                        }
-                    }
-                }
+            val current = active.firstOrNull()
+            item("workout-actions") {
+                WorkoutHeader(
+                    dates = workoutDates,
+                    current = current,
+                    onStart = { start { repo.startWorkout(null) } },
+                    onContinue = { current?.let { openWorkout(it.id) } },
+                    onDiscard = { discardId = current?.id },
+                    onPlan = { showStarter = true },
+                    onRestore = pickBackup,
+                )
             }
+            items(active.drop(1), key = { "active-" + it.id }) { workout ->
+                OtherWorkout(workout, onContinue = { openWorkout(workout.id) }, onDiscard = { discardId = workout.id })
+            }
+            item("muscles") { MuscleStatusCard() }
+            if (days.isNotEmpty()) item("readiness") { ReadinessCard(days, onOpen = openHealth) }
+            item("measurements") { MeasurementsCard() }
 
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -176,7 +167,7 @@ fun WorkoutHomeScreen(
             item {
                 OutlinedButton(
                     onClick = {
-                        scope.launch {
+                        scope.launch(Dispatchers.Main.immediate) {
                             val id = repo.generateTemplate(System.currentTimeMillis()) { muscles ->
                                 generatedName.format(muscles.take(3).joinToString(", ") { names.getValue(it) })
                             }
@@ -204,18 +195,44 @@ fun WorkoutHomeScreen(
                     blocking = blocking[summary.template.id],
                     readiness = readiness[summary.template.id],
                     now = now,
-                    onStart = { start(summary.template.id) },
+                    onStart = { start { repo.startWorkout(summary.template.id) } },
                     onEdit = { openTemplate(summary.template.id) },
                 )
             }
         }
     }
 
+    if (showStarter) {
+        val name = stringResource(R.string.starter_name)
+        val russian = LocalConfiguration.current.locales[0].language == "ru"
+        StarterDialog(
+            templates = templates.filter { it.exerciseCount > 0 },
+            russian = russian,
+            onChoose = { id ->
+                showStarter = false
+                start {
+                    if (id == null) repo.startStarterWorkout(name, russian) else repo.startWorkout(id)
+                }
+            },
+            onDismiss = { showStarter = false },
+        )
+    }
+
+    discardId?.let { id ->
+        ConfirmDialog(
+            title = stringResource(R.string.discard_draft_title),
+            text = stringResource(R.string.discard_draft_text),
+            confirmText = stringResource(R.string.discard_draft),
+            onConfirm = { repo.launch { dao.discardEmptyWorkout(id) } },
+            onDismiss = { discardId = null },
+        )
+    }
+
     if (newTemplateDialog) {
         TextInputDialog(
             title = stringResource(R.string.new_template),
             label = stringResource(R.string.template_name),
-            onConfirm = { name -> scope.launch { openTemplate(repo.createTemplate(name)) } },
+            onConfirm = { name -> scope.launch(Dispatchers.Main.immediate) { openTemplate(repo.createTemplate(name)) } },
             onDismiss = { newTemplateDialog = false },
         )
     }
@@ -293,63 +310,6 @@ private fun TemplateCard(
                 }
                 FilledTonalButton(onClick = onStart) { Text(stringResource(R.string.start)) }
             }
-        }
-    }
-}
-
-/**
- * Шапка главного экрана: тренировки на этой неделе, серия недель подряд, давность последней
- * тренировки и кнопка «Начать тренировку» (пустая тренировка; по шаблону — из списка ниже).
- */
-@Composable
-private fun WeekHero(onStart: () -> Unit) {
-    val repo = LocalRepository.current
-    val dates by remember { repo.dao.observeWorkoutDates() }.collectAsStateWithLifecycle(emptyList())
-    val now = rememberNow()
-    val zone = ZoneId.systemDefault()
-    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    val days = dates.map { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-    val thisWeek = days.count { weekStart(it) == weekStart(today) }
-    val streak = weekStreak(dates, today, zone)
-    val lastDaysAgo = days.maxOrNull()?.let { ChronoUnit.DAYS.between(it, today).toInt().coerceAtLeast(0) }
-
-    // В светлой теме — основной цвет палитры, в тёмной — его приглушённый вариант.
-    val dark = isAppInDarkTheme
-    val base = if (dark) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary
-    val content = if (dark) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimary
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(Brush.linearGradient(listOf(base, lerp(base, Color.Black, 0.3f))))
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(stringResource(R.string.home_week_title), style = MaterialTheme.typography.labelLarge, color = content.copy(alpha = 0.8f))
-        Text(
-            pluralStringResource(R.plurals.home_week_workouts, thisWeek, thisWeek),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = content,
-        )
-        val details = listOfNotNull(
-            if (streak >= 2) stringResource(R.string.home_streak, streak) else null,
-            when (lastDaysAgo) {
-                null -> stringResource(R.string.home_no_workouts)
-                0 -> stringResource(R.string.home_last_today)
-                1 -> stringResource(R.string.home_last_yesterday)
-                else -> stringResource(R.string.home_last_days, lastDaysAgo)
-            },
-        ).joinToString(" · ")
-        Text(details, style = MaterialTheme.typography.bodyMedium, color = content.copy(alpha = 0.85f))
-        Button(
-            onClick = onStart,
-            colors = ButtonDefaults.buttonColors(containerColor = content, contentColor = base),
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-        ) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.start_workout_title), fontWeight = FontWeight.SemiBold)
         }
     }
 }

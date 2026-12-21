@@ -131,6 +131,61 @@ class WorkoutDataTest {
         return id
     }
 
+    @Test fun starterPlanReusesExercisesAndLogsNoSetsBeforeEntry() = runBlocking {
+        val plank = ExerciseEntity(name = "Plank", trackTime = true, trackReps = false, note = "keep")
+        val dao = db.dao()
+        dao.insertExercises(listOf(plank))
+        val id = repo.startStarterWorkout("Без инвентаря", russian = true)
+        val items = dao.getWorkoutExercises(id)
+        assertEquals(3, items.size)
+        assertEquals(plank.id, items.last().exerciseId)
+        assertEquals(plank, dao.allExercises().single { it.id == plank.id })
+        assertTrue(items.all { it.plannedSets == 3 })
+        assertEquals(items.map { it.exerciseId }, dao.getTemplateExercises(dao.allTemplates().single().id).map { it.exerciseId })
+        val current = dao.observeActiveWorkouts().first().single()
+        assertEquals("Приседания без веса", current.exerciseName)
+        assertEquals(0, current.setCount)
+        assertEquals(0, dao.discardEmptyWorkout(id))
+    }
+
+    @Test fun resumeFollowsLastSetAcrossWorkoutsAndIncludesWarmups() = runBlocking {
+        val dao = db.dao()
+        val id = repo.startStarterWorkout("Home", russian = false)
+        val items = dao.getWorkoutExercises(id)
+        val next = repo.startWorkout(null)
+        val later = now() + 5000
+        repo.saveSet(SetEntity(workoutExerciseId = items[1].id, createdAt = later, position = -1, isWarmup = true))
+        repo.saveSet(SetEntity(workoutExerciseId = items[0].id, createdAt = later - 1, position = -1))
+        val sessions = dao.observeActiveWorkouts().first()
+        assertEquals(listOf(id, next), sessions.map { it.id })
+        assertEquals("Push-ups", sessions[0].exerciseName)
+        assertEquals(2, sessions[0].setCount)
+        assertTrue(!sessions[0].canDiscard)
+        assertTrue(sessions[1].canDiscard)
+        assertTrue(dao.observeWorkoutDates().first().isEmpty())
+    }
+
+    @Test fun discardRechecksAnEmptySessionAtConfirmation() = runBlocking {
+        val dao = db.dao()
+        val empty = repo.startWorkout(null)
+        assertEquals(1, dao.discardEmptyWorkout(empty))
+        assertNull(dao.getWorkout(empty))
+        val edited = repo.startWorkout(null)
+        assertTrue(dao.observeActiveWorkouts().first().single().canDiscard)
+        repo.setWorkoutNote(edited, "Не потерять")
+        assertEquals(0, dao.discardEmptyWorkout(edited))
+        assertEquals("Не потерять", dao.getWorkout(edited)!!.note)
+        val completed = repo.startWorkout(null)
+        repo.finishWorkout(completed)
+        assertEquals(0, dao.discardEmptyWorkout(completed))
+        val watch = repo.startWorkout(null)
+        repo.setWorkoutWatch(watch, null, null, 300, null)
+        assertEquals(0, dao.discardEmptyWorkout(watch))
+        val weight = repo.startWorkout(null)
+        repo.setWorkoutBodyWeight(weight, 80.0)
+        assertEquals(0, dao.discardEmptyWorkout(weight))
+    }
+
     @Test fun onlyCompletedSessionsWithSetsOrWatchDataCount() = runBlocking {
         val dao = db.dao()
         val empty = repo.startWorkout(null)

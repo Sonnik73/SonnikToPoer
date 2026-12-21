@@ -25,7 +25,7 @@ import com.sonnik.topower.ui.common.formatClock
 import com.sonnik.topower.ui.common.formatDate
 import com.sonnik.topower.ui.health.dayMillis
 import com.sonnik.topower.ui.health.distanceText
-import com.sonnik.topower.ui.health.verdictLabel
+import com.sonnik.topower.ui.health.readinessLabel
 import com.sonnik.topower.ui.muscles.recoveryColor
 import com.sonnik.topower.ui.workout.formatHoursMinutes
 import kotlinx.coroutines.CoroutineScope
@@ -186,11 +186,10 @@ internal fun watchWidgetModel(
     val day = days.maxByOrNull { it.date }
         ?: return WatchWidgetModel(null, null, context.getString(R.string.widget_watch_no_data), "", emptyList())
     val readiness = readiness(day, days.filter { it.date < day.date })
-    val subtitle = if (readiness != null) {
-        context.getString(verdictLabel(readiness.verdict))
-    } else {
-        dayMillis(day.date, ZoneId.systemDefault())?.let { formatDate(it) } ?: day.date
-    }
+    val today = day.date == java.time.LocalDate.now().toString()
+    val advice = (context.applicationContext as SonnikApp).settings.readinessAdvice.value
+    val subtitle = readiness?.takeIf { today }?.let { readinessLabel(it, today, advice) }?.let { context.getString(it) }
+        ?: dayMillis(day.date, ZoneId.systemDefault())?.let { formatDate(it) } ?: day.date
     val rows = buildList {
         day.sleepSec?.takeIf { it > 0 }?.let { add(WatchWidgetRow(context.getString(R.string.health_sleep), formatHoursMinutes(it))) }
         day.restingHr?.takeIf { it > 0 }?.let { add(WatchWidgetRow(context.getString(R.string.health_rhr), it.toString())) }

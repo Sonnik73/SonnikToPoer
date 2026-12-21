@@ -26,6 +26,7 @@ class ReadinessTest {
             previous = listOf(day("2026-12-05", rhr = 55, hrv = 40)),
         )!!
         // (40·100 + 25·100 + 15·89 + 10·100 + 10·100) / 100 = 98,35
+        assertNull(r.onlyFactor)
         assertEquals(98, r.score)
         assertEquals(ReadinessVerdict.GOOD, r.verdict)
         assertEquals(-1, r.restingHrDelta)
@@ -61,6 +62,14 @@ class ReadinessTest {
         assertEquals(ReadinessVerdict.NORMAL, r.verdict)
         assertNull(r.restingHrDelta)
         assertNull(r.avgStress)
+    }
+
+    @Test fun missingBaselinesDoNotCountAsIndependentReadings() {
+        val limited = day("2026-12-06", sleepHours = 8, rhr = 54, hrv = 50)
+        val r = readiness(limited, emptyList())!!
+        assertEquals(100, r.score)
+        assertEquals(ReadinessFactor.SLEEP, r.onlyFactor)
+        assertNull(readiness(limited, listOf(day("2026-12-05", rhr = 56)))!!.onlyFactor)
     }
 
     @Test fun noScoreWithoutSleepAndPulse() {

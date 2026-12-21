@@ -1,5 +1,11 @@
 # What's new in SonnikToPower
 
+## 1.58
+- Start your first workout from scratch, use a ready-made template or restore your log from a file
+- Resume at the top of the home screen with the exercise name and set count. You can discard an empty workout
+- Choose a silhouette on the muscle map. Timer notifications are requested after the first set
+- Readiness shows the date and update time. You can turn off advice
+
 ## 1.57
 - Review the backup date, workout count and measurements before restoring. Undo the last restore on this phone
 - Unreadable or unsupported backups are no longer connected for automatic writes

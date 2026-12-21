@@ -1,6 +1,5 @@
 package com.sonnik.topower.ui.settings
 
-import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,7 +57,7 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
     val repo = LocalRepository.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pendingImport by remember { mutableStateOf<Uri?>(null) }
+    val importBackup = rememberBackupPicker()
 
     val exportDone = stringResource(R.string.export_done)
     val app = context.applicationContext as SonnikApp
@@ -111,10 +110,6 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
         }
     }
 
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) pendingImport = uri
-    }
-
     ScreenScaffold(title = stringResource(R.string.nav_settings), onBack = onBack) { padding ->
         Column(
             Modifier
@@ -136,7 +131,7 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.export_backup)) }
                 OutlinedButton(
-                    onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                    onClick = importBackup,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.import_backup)) }
                 if (undoAvailable) {
@@ -189,9 +184,6 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
         }
     }
 
-    pendingImport?.let { uri ->
-        RestoreBackupDialog(load = { app.fileBackup.readBackup(uri) }, onDismiss = { pendingImport = null })
-    }
     if (showUndo) {
         RestoreBackupDialog(load = { app.restorePoint.read() }, onDismiss = { showUndo = false })
     }
