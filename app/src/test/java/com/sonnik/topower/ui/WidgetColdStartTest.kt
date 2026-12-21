@@ -1,5 +1,11 @@
 package com.sonnik.topower.ui
 
+import android.view.WindowManager
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.sonnik.topower.SonnikApp
+import com.sonnik.topower.data.AppSettings
+import org.junit.Assert.assertTrue
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -20,6 +26,26 @@ import java.time.LocalDate
 class WidgetColdStartTest {
     @get:Rule
     val compose = createEmptyComposeRule()
+
+    @Test fun widgetAndRecreationStayBehindLock() {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        app.settings.setLockEnabled(true)
+        assertTrue(AppSettings(app).lockEnabled.value)
+        val intent = Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_HEALTH_DAY, "2025-01-01")
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            fun checkLocked() {
+                scenario.onActivity { assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) }
+                compose.onNodeWithText("Дневник заблокирован").assertExists()
+                compose.onNodeWithText("Данных с часов за этот день нет", substring = true).assertDoesNotExist()
+            }
+            checkLocked()
+            // Эмулятор без системного PIN не должен открывать дневник.
+            compose.onNodeWithText("Разблокировать дневник").performClick()
+            checkLocked()
+            scenario.recreate()
+            checkLocked()
+        }
+    }
 
     /** Виджет нажали, когда приложение не было запущено: оно стартует сразу с показателей этих суток. */
     @Test fun opensTheDayOnLaunch() {

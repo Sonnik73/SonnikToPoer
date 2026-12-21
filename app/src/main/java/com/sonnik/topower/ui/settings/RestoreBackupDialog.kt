@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.sonnik.topower.R
-import com.sonnik.topower.SonnikApp
 import com.sonnik.topower.data.BackupCounts
 import com.sonnik.topower.data.BackupFile
 import com.sonnik.topower.data.InvalidBackupException
@@ -36,11 +35,10 @@ import kotlinx.coroutines.launch
 /** Выбор файла с одинаковой проверкой и отменой в настройках и при первом запуске. */
 @Composable
 internal fun rememberBackupPicker(): () -> Unit {
-    val app = LocalContext.current.applicationContext as SonnikApp
     var pending by remember { mutableStateOf<Uri?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pending = it }
     pending?.let { uri ->
-        RestoreBackupDialog(load = { app.fileBackup.readBackup(uri) }, onDismiss = { pending = null })
+        ImportPreview(uri, dismiss = { pending = null })
     }
     return { launcher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
 }

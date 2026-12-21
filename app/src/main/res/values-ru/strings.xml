@@ -166,7 +166,7 @@
     <string name="rename">Переименовать</string>
 
     <string name="backup_title">Резервная копия</string>
-    <string name="backup_description">Резервная копия включает дневник, замеры и показатели часов. JSON не зашифрован. Храните его в безопасном месте.</string>
+    <string name="backup_description">Резервная копия включает дневник, замеры и показатели часов. Пароль защищает только файл .stp. Обычный JSON и автокопии не зашифрованы.</string>
     <string name="import_confirm_text">Копия от %1$s\nТренировок — %2$d, замеров — %3$d.\n\nСейчас на телефоне\nТренировок — %4$d, замеров — %5$d.\n\nДанные из копии заменят текущие. На телефоне сохранится одна копия для отмены последнего восстановления.</string>
     <string name="backup_invalid">Файл повреждён или имеет неподдерживаемый формат. Выберите другую копию SonnikToPower или создайте новый файл.</string>
     <string name="backup_unreadable">Не удалось прочитать копию. Проверьте доступ к файлу и попробуйте ещё раз.</string>
@@ -178,7 +178,7 @@
     <string name="backup_delete_point_confirm">Предыдущие данные будут удалены с телефона. Текущий дневник останется без изменений.</string>
     <string name="file_backup_restore_hint">\nПосле восстановления приложение будет сохранять изменения в этот файл.</string>
     <string name="file_backup_overwrite_confirm">Заменить содержимое выбранного файла данными с телефона и включить автосохранение в него? Вернуть старый файл будет нельзя.</string>
-    <string name="export_backup">Сохранить в файл</string>
+    <string name="export_backup">Сохранить JSON без пароля</string>
     <string name="import_backup">Восстановить из файла</string>
     <string name="import_confirm_title">Восстановить данные?</string>
     <string name="export_done">Резервная копия сохранена</string>
@@ -822,7 +822,7 @@
     <string name="privacy_local">Дневник хранится на телефоне. Приложения с той же подписью и разрешением на чтение могут получать сводки тренировок, вес тела, рекорды и нагрузку на мышцы. Рекламы и аналитики нет.</string>
     <string name="privacy_full">Приложение проверяет обновления на GitHub. Это можно отключить в настройках. Копии на Google Диске и синхронизация с Garmin работают после подключения.</string>
     <string name="privacy_offline">У этой версии нет доступа к сети. Выбранное в окне сохранения хранилище может загрузить файл в облако.</string>
-    <string name="privacy_copies">JSON и CSV не зашифрованы. Отключение копий оставляет файлы в хранилище. Удалите их там и очистите корзину. Копию для отмены восстановления можно удалить в настройках дневника.</string>
+    <string name="privacy_copies">JSON и CSV не зашифрованы. Отключение копий оставляет файлы в хранилище. Удалите их там и очистите корзину. В настройках можно удалить копию для отмены восстановления и предыдущую автокопию. Пароль действует только для разового экспорта .stp.</string>
     <string name="privacy_watches">Отключение Garmin удаляет с телефона ключ и токен. Ранее загруженные показатели остаются до отдельного удаления. Для отзыва ключа откройте Garmin Connect.</string>
     <string name="watch_erase">Удалить данные часов</string>
     <string name="watch_erase_title">Удалить данные часов с телефона?</string>
@@ -839,4 +839,26 @@
     <string name="file_backup_forget_hint">Внешний файл и дневник останутся. При следующей перезаписи приложение сохранит новую локальную копию.</string>
     <string name="file_backup_delete_failed">Не удалось удалить локальную копию</string>
     <string name="backup_attention">Автокопия не обновлена. Открыть настройки</string>
+    <string name="protected_export">Сохранить с паролем (.stp)</string>
+    <string name="protected_unlock">Открыть копию</string>
+    <string name="protected_hint">Не менее %1$d символов. Сохраните пароль отдельно. Если потеряете его, открыть файл будет невозможно. Пароль действует только для этой копии.</string>
+    <string name="protected_save_error">Не удалось сохранить и проверить файл. Создайте копию заново.</string>
+    <string name="protected_password">Пароль копии</string>
+    <string name="protected_repeat">Повторите пароль</string>
+    <string name="protected_mismatch">Пароли не совпадают</string>
+    <string name="protected_open_error">Проверьте пароль и целостность файла. Дневник не изменён.</string>
+    <string name="lock_enable">Включить блокировку дневника</string>
+    <string name="lock_disable">Отключить блокировку дневника</string>
+    <string name="lock_hint">После сворачивания Android запросит разблокировку устройства. Снимки экрана будут запрещены. Виджеты, уведомления и доступ связанных приложений сохранятся.</string>
+    <string name="lock_setup">Сначала настройте блокировку экрана в настройках Android.</string>
+    <string name="lock_error">Не удалось открыть системное окно. Попробуйте ещё раз.</string>
+    <string name="lock_open">Разблокировать дневник</string>
+    <string name="lock_closed">Дневник заблокирован</string>
+    <string name="diagnostics">Диагностика</string>
+    <string name="diagnostics_copy">Скопировать отчёт</string>
+    <string name="diagnostics_hint">Можно приложить этот текст к сообщению об ошибке. Здесь нет записей дневника, имён файлов и идентификаторов. Приложение ничего не отправляет.</string>
+    <string name="chart_previous">Предыдущее значение</string>
+    <string name="chart_next">Следующее значение</string>
+    <string name="chart_description">График данных</string>
+    <string name="chart_value">%1$d из %2$d. %3$s</string>
 </resources>

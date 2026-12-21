@@ -5,6 +5,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -373,6 +378,12 @@ class ScreenshotTest {
         listWith("Общая статистика").performScrollToNode(hasText("Жим гантелей лёжа"))
         click("Жим гантелей лёжа", inList = true)
         waitText("Динамика")
+        val chart = compose.onAllNodesWithContentDescription("График данных")[0]
+        val before = chart.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+        val actions = chart.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
+        compose.runOnIdle { assertTrue(actions.first { it.label == "Предыдущее значение" }.action()) }
+        compose.waitForIdle()
+        assertTrue(before != chart.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
     }
 
     @Test fun changelog() = shoot("10-changelog") {
@@ -445,6 +456,31 @@ class ScreenshotTest {
         waitText("Таймер отдыха")
         listWith("Таймер отдыха").performScrollToNode(hasText("Прозрачность фона"))
         waitText("фон виден на 40%")
+    }
+
+    @Test fun protectedBackupPassword() = shoot("54-password") {
+        compose.onAllNodesWithContentDescription("Настройки")[0].performClick()
+        waitText("Таймер отдыха")
+        val button = "Сохранить с паролем (.stp)"
+        listWith("Таймер отдыха").performScrollToNode(hasText(button))
+        compose.onNodeWithText(button).performClick()
+        waitText("Пароль копии")
+        val fields = compose.onAllNodes(hasSetTextAction())
+        fields[0].performTextInput("пароль 1234")
+        fields[1].performTextInput("пароль 123")
+        compose.onNodeWithText("Сохранить").assertIsNotEnabled()
+        compose.onNodeWithText("Пароли не совпадают").assertExists()
+        fields[1].performTextInput("4")
+        compose.onNodeWithText("Сохранить").assertIsEnabled()
+    }
+
+    @Test fun diagnostics() = shoot("55-diagnostics") {
+        compose.onAllNodesWithContentDescription("Настройки")[0].performClick()
+        waitText("Таймер отдыха")
+        listWith("Таймер отдыха").performScrollToNode(hasText("Диагностика"))
+        compose.onNodeWithText("Диагностика").performClick()
+        waitText("Скопировать отчёт")
+        waitText("Android API", substring = true)
     }
 
     @Test fun driveBackup() = shoot("27-drive-backup") {

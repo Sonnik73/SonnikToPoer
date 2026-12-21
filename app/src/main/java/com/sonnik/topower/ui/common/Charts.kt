@@ -29,6 +29,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -38,6 +43,29 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.sonnik.topower.R
 import kotlin.math.abs
+
+/** Позволяет читать график по точкам без точного нажатия и пропускает разрывы. */
+@Composable
+private fun Modifier.chartNavigation(
+    indices: List<Int>,
+    selected: Int?,
+    label: (Int) -> String,
+    select: (Int) -> Unit,
+): Modifier {
+    val index = selected?.let { indices.indexOf(it) }?.takeIf { it >= 0 } ?: indices.lastIndex
+    val current = stringResource(R.string.chart_value, index + 1, indices.size, label(indices[index]))
+    val previous = stringResource(R.string.chart_previous)
+    val next = stringResource(R.string.chart_next)
+    val title = stringResource(R.string.chart_description)
+    return semantics {
+        contentDescription = title
+        stateDescription = current
+        customActions = buildList {
+            if (index > 0) add(CustomAccessibilityAction(previous) { select(indices[index - 1]); true })
+            if (index < indices.lastIndex) add(CustomAccessibilityAction(next) { select(indices[index + 1]); true })
+        }
+    }
+}
 
 /** Точка графика; [y] = NaN — разрыв линии (отсчётов не было). */
 data class ChartPoint(val x: Long, val y: Double) {
@@ -158,6 +186,10 @@ fun LineChart(
             Modifier
                 .fillMaxWidth()
                 .height(190.dp)
+                .chartNavigation(
+                    points.indices.filterNot { points[it].isBreak }, selected,
+                    { formatX(points[it].x) + " · " + labels[it] },
+                ) { touched = true; selected = it }
                 .pointerInput(points) {
                     val xs = pointXs(points.size, size.width.toFloat(), 8.dp.toPx())
                     detectTapGestures {
@@ -261,6 +293,10 @@ fun BarChart(
             Modifier
                 .fillMaxWidth()
                 .height(130.dp)
+                .chartNavigation(values.indices.toList(), selected, { barLabels[it] + " · " + values[it] }) {
+                    touched = true
+                    selected = it
+                }
                 .pointerInput(values) {
                     detectTapGestures { o ->
                         touched = true

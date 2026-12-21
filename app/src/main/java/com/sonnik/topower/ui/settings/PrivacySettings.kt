@@ -26,6 +26,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonnik.topower.Flavor
+import com.sonnik.topower.LocalDeviceAuth
+import com.sonnik.topower.LockAction
 import com.sonnik.topower.R
 import com.sonnik.topower.SonnikApp
 import com.sonnik.topower.ui.common.SectionCard
@@ -40,6 +42,13 @@ internal fun PrivacySettings(app: SonnikApp) {
     var erasing by remember { mutableStateOf(false) }
     SectionCard {
         Text(stringResource(R.string.privacy_title), style = MaterialTheme.typography.titleMedium)
+        val auth = LocalDeviceAuth.current
+        val locked by app.settings.lockEnabled.collectAsStateWithLifecycle()
+        OutlinedButton(
+            onClick = { auth?.request(if (locked) LockAction.DISABLE else LockAction.ENABLE) },
+            enabled = auth != null, modifier = Modifier.fillMaxWidth(),
+        ) { Text(stringResource(if (locked) R.string.lock_disable else R.string.lock_enable)) }
+        Text(stringResource(R.string.lock_hint), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.privacy_transfer), style = MaterialTheme.typography.bodyMedium)
         OutlinedButton(onClick = { details = true }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.privacy_more))

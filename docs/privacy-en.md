@@ -4,12 +4,27 @@ From version 1.59 · [Русский](privacy.md)
 
 You can log workouts offline without an account. There are no ads or analytics. The app stores
 workouts, exercises, sets, body weight, measurements, notes and watch data in its private database
-on this device. Preferences are stored separately. Anyone who can unlock your phone can open the
-log. Widgets and notifications can show workout and health information.
+on this device. Preferences are stored separately. By default anyone who can unlock your phone can open the log.
+
+## Protection from 1.60
+
+Enable app lock in Settings to require authentication on launch and after leaving the app.
+Android 8–10 uses your device PIN, password or pattern. Android 11 and later also support
+strong biometrics. If you remove your device lock, set one up again in Android to sign in.
+The app receives no credentials or biometric data. Android blocks screenshots while app lock
+is enabled. This protects the interface. It does not encrypt the database or restrict widgets,
+notifications or other apps with permission to read summaries.
+
+Use “Save with a password (.stp)” for a one-time encrypted JSON export. Lost passwords cannot
+be recovered. Use “Restore from file” to open the backup. Automatic backups, the previous
+local backup and the undo copy remain unencrypted.
+
+Diagnostics shows the app version and build, Android API level, notification and backup status.
+Only “Copy report” puts this information on the system clipboard.
 
 ## Moving or removing your data
 
-1. Before switching phones, export JSON from Settings. Check the date and entry counts in the
+1. Before switching phones, export JSON or .stp from Settings. Check the date and entry counts in the
    restore preview on the new phone. CSV is for spreadsheets and cannot restore a log.
 2. JSON includes workouts, equipment, templates, measurements and watch data, including charts.
    The Garmin key and token are excluded. Both JSON and CSV are unencrypted. Store them privately.
@@ -52,6 +67,7 @@ can read workout summaries, body weight, records, muscle load and recovery throu
 
 | Permission | Purpose |
 |---|---|
+| `USE_BIOMETRIC` | System authentication for optional app lock. |
 | `POST_NOTIFICATIONS`, `VIBRATE` | Rest timer alerts and reminders. The in-app countdown works without notifications. |
 | `SCHEDULE_EXACT_ALARM` through Android 12L, `USE_EXACT_ALARM` from Android 13 | Time the end of a rest period. When exact alarms are unavailable the app uses an inexact alarm. |
 | `RECEIVE_BOOT_COMPLETED` | Reschedule active timers and reminders after a restart. |

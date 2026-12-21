@@ -1,5 +1,11 @@
 # What's new in SonnikToPower
 
+## 1.60
+- Enable app lock in Settings. Android checks your device credentials or supported biometrics
+- Save a password-protected backup as a .stp file. Lost passwords cannot be recovered. Plain JSON and automatic backups remain unencrypted
+- Preview and copy a diagnostic report without log entries in About
+- Use TalkBack actions to move between chart values and hear their dates
+
 ## 1.59
 - Settings explain where data is stored and how to remove backups
 - Disconnect Garmin and erase watch data without deleting workouts. Clearing workout metrics including manual entries is optional

@@ -9,7 +9,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import android.view.View
+import android.view.WindowManager
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.sonnik.topower.ui.AppRoot
@@ -24,13 +30,47 @@ class MainActivity : ComponentActivity() {
     /** Сутки, которые просят показать снаружи — виджет «Данные с часов»; null — ничего не ждёт. */
     private val openHealthDay = MutableStateFlow<String?>(null)
 
+    private val app get() = application as SonnikApp
+    private var unlocked by mutableStateOf(false)
+    private val deviceAuth = DeviceAuth(this) { action ->
+        when (action) {
+            LockAction.ENABLE -> app.settings.setLockEnabled(true)
+            LockAction.DISABLE -> app.settings.setLockEnabled(false)
+            LockAction.OPEN -> Unit
+        }
+        protectWindow(app.settings.lockEnabled.value)
+        unlocked = true
+        content.alpha = 1f
+    }
+    private val content get() = findViewById<View>(android.R.id.content)
+
+    private fun protectWindow(secure: Boolean) {
+        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    override fun onStop() {
+        if (app.settings.lockEnabled.value && unlocked) {
+            // До первого кадра экрана блокировки скрываем предыдущий кадр дневника.
+            content.alpha = 0f
+            unlocked = false
+        }
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        deviceAuth.dispose()
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Пересоздание окна (поворот, возврат из памяти) не должно открывать сутки ещё раз.
         if (savedInstanceState == null) openHealthDay.value = intent?.getStringExtra(EXTRA_HEALTH_DAY)
         enableEdgeToEdge()
-        val app = application as SonnikApp
+        protectWindow(app.settings.lockEnabled.value)
         setContent {
+            val locked by app.settings.lockEnabled.collectAsStateWithLifecycle()
             val mode by app.settings.themeMode.collectAsStateWithLifecycle()
             val palette by app.settings.themePalette.collectAsStateWithLifecycle()
             val pureBlack by app.settings.pureBlack.collectAsStateWithLifecycle()
@@ -47,12 +87,21 @@ class MainActivity : ComponentActivity() {
             }
             SonnikTheme(mode, palette, pureBlack) {
                 CompositionLocalProvider(
+                    LocalDeviceAuth provides deviceAuth,
                     LocalRepository provides app.repository,
                     LocalAppSettings provides app.settings,
                     LocalRestTimer provides app.restTimer,
                     LocalFemaleBody provides femaleBody,
                 ) {
-                    AppRoot(openHealthDay = openHealthDay)
+                    val state = rememberSaveableStateHolder()
+                    if (locked && !unlocked) {
+                        LockScreen { deviceAuth.request(LockAction.OPEN) }
+                        SideEffect { content.alpha = 1f }
+                    } else {
+                        state.SaveableStateProvider("diary") {
+                            AppRoot(openHealthDay = openHealthDay)
+                        }
+                    }
                 }
             }
         }

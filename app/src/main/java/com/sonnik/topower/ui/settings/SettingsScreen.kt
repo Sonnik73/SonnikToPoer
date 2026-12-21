@@ -131,6 +131,7 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
                     onClick = { exportLauncher.launch("SonnikToPower-backup-${fileTimestamp()}.json") },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.export_backup)) }
+                ProtectedExportButton()
                 OutlinedButton(
                     onClick = importBackup,
                     modifier = Modifier.fillMaxWidth(),
@@ -162,6 +163,7 @@ fun SettingsScreen(onBack: () -> Unit, openChangelog: () -> Unit) {
                 OutlinedButton(onClick = openChangelog, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.whats_new))
                 }
+                DiagnosticsButton(app, version)
                 if (Flavor.UPDATE_CHECKS) UpdateSettings()
                 // Ссылки открываются в браузере — самому приложению сеть не нужна.
                 val uriHandler = LocalUriHandler.current

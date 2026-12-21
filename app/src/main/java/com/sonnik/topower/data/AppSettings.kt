@@ -14,6 +14,14 @@ import com.sonnik.topower.ui.theme.ThemePalette
 class AppSettings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
+    private val _lockEnabled = MutableStateFlow(prefs.getBoolean("lock_enabled", false))
+    val lockEnabled = _lockEnabled.asStateFlow()
+
+    internal fun setLockEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("lock_enabled", enabled).apply()
+        _lockEnabled.value = enabled
+    }
+
     private val _defaultRestSec = MutableStateFlow(prefs.getInt(KEY_REST, DEFAULT_REST_SEC))
     val defaultRestSec: StateFlow<Int> = _defaultRestSec.asStateFlow()
 

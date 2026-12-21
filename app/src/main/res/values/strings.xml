@@ -174,7 +174,7 @@
 
     <!-- Settings -->
     <string name="backup_title">Backup</string>
-    <string name="backup_description">Backups include workouts, measurements and watch data. The JSON file is not encrypted. Keep it in a safe place.</string>
+    <string name="backup_description">Backups include workouts, measurements and watch data. Only .stp files have password protection. JSON and automatic backups are unencrypted.</string>
     <string name="import_confirm_text">Backup from %1$s\nWorkouts — %2$d, measurements — %3$d.\n\nOn this phone\nWorkouts — %4$d, measurements — %5$d.\n\nThe backup will replace the current data. This phone keeps one local copy so you can undo the most recent restore.</string>
     <string name="backup_invalid">The file is damaged or unsupported. Choose another SonnikToPower backup or create a new file.</string>
     <string name="backup_unreadable">Could not read the backup. Check file access and try again.</string>
@@ -186,7 +186,7 @@
     <string name="backup_delete_point_confirm">The previous data will be removed from this phone. Your current log will stay intact.</string>
     <string name="file_backup_restore_hint">\nAfter restoring, the app will save changes to this file.</string>
     <string name="file_backup_overwrite_confirm">Replace the selected file with data from this phone and enable automatic backups to it? You cannot undo this overwrite.</string>
-    <string name="export_backup">Save to file</string>
+    <string name="export_backup">Save JSON without a password</string>
     <string name="import_backup">Restore from file</string>
     <string name="import_confirm_title">Restore data?</string>
     <string name="export_done">Backup saved</string>
@@ -831,7 +831,7 @@
     <string name="privacy_local">Your log is stored on the phone. Apps with the same signing certificate and read permission can access workout summaries, body weight, records and muscle load. There are no ads or analytics.</string>
     <string name="privacy_full">The app checks GitHub for updates. You can turn this off in Settings. Google Drive backups and Garmin sync run only after you connect them.</string>
     <string name="privacy_offline">This version has no network access. The storage provider you choose may upload a saved file to the cloud.</string>
-    <string name="privacy_copies">JSON and CSV files are unencrypted. Turning off backups leaves saved files in place. Delete them in your storage provider and empty the trash. You can delete the local undo copy in the backup settings.</string>
+    <string name="privacy_copies">JSON and CSV files are unencrypted. Turning off backups leaves saved files in place. Delete them in your storage provider and empty the trash. Delete the previous automatic backup and undo copy in Settings. Passwords protect only .stp exports.</string>
     <string name="privacy_watches">Disconnecting Garmin removes the key and token from this phone. Imported data stays until you erase it separately. Revoke the key in Garmin Connect.</string>
     <string name="watch_erase">Erase watch data</string>
     <string name="watch_erase_title">Erase watch data from this phone?</string>
@@ -848,4 +848,26 @@
     <string name="file_backup_forget_hint">The external file and your log will stay. The next overwrite will save a new local copy.</string>
     <string name="file_backup_delete_failed">Could not delete the local copy</string>
     <string name="backup_attention">Backup needs attention. Open settings</string>
+    <string name="protected_export">Save with a password (.stp)</string>
+    <string name="protected_unlock">Unlock backup</string>
+    <string name="protected_hint">Use at least %1$d characters. Keep the password somewhere safe. If you lose it, you cannot open this file. It protects only this copy.</string>
+    <string name="protected_save_error">Could not save and verify the file. Create a new backup.</string>
+    <string name="protected_password">Backup password</string>
+    <string name="protected_repeat">Repeat password</string>
+    <string name="protected_mismatch">Passwords do not match</string>
+    <string name="protected_open_error">Check your password and the file. Your log is unchanged.</string>
+    <string name="lock_enable">Enable app lock</string>
+    <string name="lock_disable">Disable app lock</string>
+    <string name="lock_hint">After you leave the app, Android will ask you to unlock it again. Screenshots will be blocked. Widgets, notifications and access by linked apps stay active.</string>
+    <string name="lock_setup">Set up a screen lock in Android settings first.</string>
+    <string name="lock_error">Could not open the system prompt. Please try again.</string>
+    <string name="lock_open">Unlock log</string>
+    <string name="lock_closed">Log locked</string>
+    <string name="diagnostics">Diagnostics</string>
+    <string name="diagnostics_copy">Copy report</string>
+    <string name="diagnostics_hint">You can include this text in a bug report. It excludes log entries, file names and identifiers. The app sends nothing.</string>
+    <string name="chart_previous">Previous value</string>
+    <string name="chart_next">Next value</string>
+    <string name="chart_description">Data chart</string>
+    <string name="chart_value">%1$d of %2$d. %3$s</string>
 </resources>
