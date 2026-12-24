@@ -212,7 +212,9 @@ internal fun ToolChips(
 ) {
     if (tools.isEmpty()) return
     LazyRow(Modifier.fillMaxWidth(), contentPadding = padding, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(tools, key = { it.key }) { t ->
+        // При дозагрузке набора новые фильтры появляются слева. Сохраняем позицию в ряду,
+        // иначе LazyRow удерживает старый первый фильтр и скрывает «Тренажёры» за краем.
+        items(tools) { t ->
             FilterChip(
                 selected = tool == t,
                 onClick = { onTool(t) },

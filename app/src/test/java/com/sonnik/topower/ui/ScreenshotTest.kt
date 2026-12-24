@@ -50,6 +50,7 @@ import com.sonnik.topower.data.BackupFile
 import com.sonnik.topower.domain.ReleaseInfo
 import com.sonnik.topower.data.EquipmentEntity
 import com.sonnik.topower.data.ExerciseEntity
+import com.sonnik.topower.data.EXERCISE_PACK_5
 import com.sonnik.topower.data.MeasurementPart
 import com.sonnik.topower.data.Repository
 import com.sonnik.topower.data.SetEntity
@@ -124,6 +125,21 @@ class ScreenshotTest {
             Thread.sleep(5)
         }
         return runBlocking { job.await() }
+    }
+
+    @Test fun gymFilterAppearsWhenPackArrivesOnOpenScreen() {
+        // При запуске Room может сначала показать старые упражнения, затем добавить набор для зала.
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        tab("Exercises")
+        waitText("Планка")
+        compose.onNodeWithText("Планка").assertIsDisplayed()
+        inBackground { app.repository.dao.insertExercises(EXERCISE_PACK_5.map { it.toEntity(true) }) }
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("Гакк-приседания") or hasText("Жим ногами в тренажёре"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Тренажёры").assertIsDisplayed().performClick()
+        waitText("Найдено: 30 из 65")
     }
 
     @Test fun firstLaunchGymMachines() {
