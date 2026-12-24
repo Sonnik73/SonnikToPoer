@@ -115,6 +115,14 @@ class Repository(
             if (added.isNotEmpty()) dao.insertExercises(added)
             settings.exercisePack = 4
         }
+        // Набор 5 (1.64). Учитываем оба языка, названия на тренажёрах и архив.
+        // Сохраняем ID, историю и настройки уже добавленных упражнений.
+        if (settings.exercisePack < 5) {
+            val existing = dao.allExercises().mapNotNull { standardExercise(it.name) }.toSet()
+            val added = EXERCISE_PACK_5.filterNot { it in existing }.map { it.toEntity(russian) }
+            if (added.isNotEmpty()) dao.insertExercises(added)
+            settings.exercisePack = 5
+        }
     }
 
     // ---- Инвентарь ----

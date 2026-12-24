@@ -58,8 +58,9 @@ import com.sonnik.topower.ui.common.GroupRow
 
 /** Краткое описание упражнения: мышцы и тип инвентаря (или «собственный вес»), иначе — что измеряется. */
 @Composable
-fun trackedSummary(e: ExerciseEntity): String {
+fun trackedSummary(e: ExerciseEntity, showTool: Boolean = true): String {
     val muscles = Muscle.parse(e.muscles)
+    if (!showTool && muscles.isNotEmpty()) return muscleNames(muscles)
     val tool = EquipmentType.of(e.equipmentType)?.let { equipmentTypeLabel(it) }
         ?: if (e.useBodyWeight) stringResource(R.string.body_weight_tag) else null
     if (muscles.isNotEmpty()) return listOfNotNull(muscleNames(muscles), tool).joinToString(" · ")
@@ -156,6 +157,7 @@ fun ExercisesScreen(openStats: (String) -> Unit) {
                         GroupRow(index, list.size) {
                             ExerciseRow(
                                 exercise = exercise,
+                                showTool = tool?.type == null,
                                 onClick = { editing = exercise },
                                 onStats = { openStats(exercise.id) },
                                 onDelete = { deleting = exercise },
@@ -187,7 +189,7 @@ fun ExercisesScreen(openStats: (String) -> Unit) {
     }
 }
 
-private val ToolFilter.key: String get() = type?.name ?: "BODYWEIGHT"
+internal val ToolFilter.key: String get() = type?.name ?: "BODYWEIGHT"
 
 @Composable
 private fun areaLabel(area: BodyArea): String = stringResource(
@@ -200,6 +202,25 @@ private fun areaLabel(area: BodyArea): String = stringResource(
         BodyArea.LEGS -> R.string.area_legs
     }
 )
+
+@Composable
+internal fun ToolChips(
+    tools: List<ToolFilter>,
+    tool: ToolFilter?,
+    onTool: (ToolFilter) -> Unit,
+    padding: PaddingValues = PaddingValues(0.dp),
+) {
+    if (tools.isEmpty()) return
+    LazyRow(Modifier.fillMaxWidth(), contentPadding = padding, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(tools, key = { it.key }) { t ->
+            FilterChip(
+                selected = tool == t,
+                onClick = { onTool(t) },
+                label = { Text(t.type?.let { equipmentTypeLabel(it, plural = true) } ?: stringResource(R.string.body_weight_tag)) },
+            )
+        }
+    }
+}
 
 /** Поиск, части тела и инвентарь над списком; повторное нажатие на чип снимает фильтр. */
 @Composable
@@ -239,22 +260,7 @@ private fun ExerciseFilters(
                 FilterChip(selected = area == a, onClick = { onArea(a) }, label = { Text(areaLabel(a)) })
             }
         }
-        if (tools.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(tools) { t ->
-                    FilterChip(
-                        selected = tool == t,
-                        onClick = { onTool(t) },
-                        label = {
-                            Text(t.type?.let { equipmentTypeLabel(it, plural = true) } ?: stringResource(R.string.body_weight_tag))
-                        },
-                    )
-                }
-            }
-        }
+        ToolChips(tools, tool, onTool, PaddingValues(horizontal = 16.dp))
         if (found != total) {
             Row(
                 Modifier
@@ -277,6 +283,7 @@ private fun ExerciseFilters(
 @Composable
 private fun ExerciseRow(
     exercise: ExerciseEntity,
+    showTool: Boolean,
     onClick: () -> Unit,
     onStats: () -> Unit,
     onDelete: () -> Unit,
@@ -290,7 +297,7 @@ private fun ExerciseRow(
         supportingContent = {
             val details = listOfNotNull(
                 exercise.category.takeIf { it.isNotBlank() && exercise.muscles.isBlank() },
-                trackedSummary(exercise),
+                trackedSummary(exercise, showTool),
                 if (exercise.archived) stringResource(R.string.archived) else null,
             ).joinToString(" · ")
             Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant)

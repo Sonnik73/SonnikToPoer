@@ -337,7 +337,7 @@ val TECHNIQUE: Map<String, Pair<String, String>> = mapOf(
         "• Сядьте у наклонной спинки или скамьи Скотта, задняя сторона плеча плотно прижата к опоре, гантель в руке.\n• Сгибайте руку, не отрывая плечо и локоть от опоры, до полного сокращения бицепса.\n• Опускайте медленно почти до прямой руки, не бросая вес вниз и не разгибая локоть рывком.",
         "• Sit at a preacher bench or an inclined backrest, back of the upper arm pressed into the pad, dumbbell in hand.\n• Curl without lifting the upper arm or elbow off the pad until the biceps is fully contracted.\n• Lower slowly to an almost straight arm without dropping the weight or snapping the elbow.",
     ),
-)
+) + GYM_TECHNIQUE
 
 /** Старые варианты названий упражнений → русское название в [TECHNIQUE]. */
 val TECHNIQUE_ALIASES: Map<String, String> = mapOf(
@@ -350,9 +350,7 @@ fun techniqueFor(name: String, russian: Boolean): String? {
     val ru = TECHNIQUE_ALIASES[key] ?: key
     val entry = TECHNIQUE[ru]
         ?: TECHNIQUE.entries.firstOrNull { (k, _) -> k.equals(ru, ignoreCase = true) }?.value
-        ?: DEFAULT_ALL.firstOrNull { it.nameEn.equals(key, ignoreCase = true) }?.let { TECHNIQUE[it.nameRu] }
+        ?: standardExercise(key)?.let { TECHNIQUE[it.nameRu] }
         ?: return null
     return if (russian) entry.first else entry.second
 }
-
-private val DEFAULT_ALL by lazy { DEFAULT_EXERCISES + EXERCISE_PACK_2 + EXERCISE_PACK_4 }

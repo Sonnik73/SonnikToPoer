@@ -405,6 +405,17 @@
     <string name="eq_band">Резиновый эспандер</string>
     <string name="eq_expander">Эспандер (пружинный, кистевой)</string>
     <string name="eq_weight_vest">Утяжелитель / жилет</string>
+    <string name="eq_machine">Тренажёр</string>
+    <string name="eq_machine_plural">Тренажёры</string>
+    <string name="eq_cable">Блок</string>
+    <string name="eq_cable_plural">Блоки</string>
+    <string name="eq_smith">Смит</string>
+    <string name="eq_assisted">Гравитрон</string>
+    <string name="barbell_total">Укажите общий вес грифа и дисков.</string>
+    <string name="assistance_label">Противовес, кг</string>
+    <string name="assistance_hint">Введите противовес со шкалы тренажёра. Для расчёта нагрузки укажите вес тела в тренировке.</string>
+    <string name="assistance_limit">Противовес не может превышать вес тела.</string>
+    <string name="suggest_less_help">уменьшить противовес</string>
     <string name="eq_other">Другое</string>
     <string name="eq_dumbbell_plural">Гантели</string>
     <string name="eq_kettlebell_plural">Гири</string>

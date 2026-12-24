@@ -40,6 +40,10 @@ fun equipmentTypeLabel(type: EquipmentType, plural: Boolean = false): String = s
         EquipmentType.BAND -> if (plural) R.string.eq_band_plural else R.string.eq_band
         EquipmentType.EXPANDER -> if (plural) R.string.eq_expander_plural else R.string.eq_expander
         EquipmentType.WEIGHT_VEST -> if (plural) R.string.eq_weight_vest_plural else R.string.eq_weight_vest
+        EquipmentType.MACHINE -> if (plural) R.string.eq_machine_plural else R.string.eq_machine
+        EquipmentType.CABLE -> if (plural) R.string.eq_cable_plural else R.string.eq_cable
+        EquipmentType.SMITH -> R.string.eq_smith
+        EquipmentType.ASSISTED -> R.string.eq_assisted
         EquipmentType.OTHER -> if (plural) R.string.eq_other_plural else R.string.eq_other
     }
 )

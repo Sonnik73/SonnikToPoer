@@ -7,6 +7,8 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
@@ -122,6 +124,71 @@ class ScreenshotTest {
             Thread.sleep(5)
         }
         return runBlocking { job.await() }
+    }
+
+    @Test fun firstLaunchGymMachines() {
+        waitText("Позже")
+        click("Позже")
+        tab("Exercises")
+        waitText("Тренажёры")
+        click("Тренажёры")
+        shoot("67-gym-machines") { waitText("Найдено: 30 из 143") }
+        compose.onNode(hasSetTextAction()).performTextInput("leg press")
+        waitText("Жим ногами в тренажёре")
+        shoot("68-gym-search") { waitText("Жим одной ногой в тренажёре") }
+    }
+
+    @Test fun firstLaunchGymWorkout() {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        shadowOf(app).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        waitText("Позже")
+        click("Позже")
+        click("Начать тренировку")
+        waitText("Добавить упражнение")
+        compose.onNode(hasSetTextAction() and hasText("Мой вес, кг")).performTextReplacement("80")
+        click("Добавить упражнение")
+        waitText("Тренажёры")
+        val search = compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
+        click("Тренажёры")
+        search.performTextInput("leg press")
+        val press = "Жим ногами в тренажёре"
+        val pull = "Подтягивания в гравитроне"
+        waitText(press)
+        click(press)
+        click("Тренажёры")
+        search.performTextReplacement("гравитрон")
+        shoot("69-gym-picker") { waitText(pull) }
+        click(pull)
+        compose.onNodeWithText("Добавить (2)").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+        val dao = app.repository.dao
+        compose.waitUntil(10_000) { inBackground { dao.allWorkoutExercises().size == 2 } }
+        val added = inBackground {
+            val names = dao.allExercises().associate { it.id to it.name }
+            dao.allWorkoutExercises().sortedBy { it.position }.map { names.getValue(it.exerciseId) }
+        }
+        assertEquals(listOf(press, pull), added)
+        waitText("Подход")
+        listWith("Подход").performScrollToNode(hasText(pull))
+        compose.onAllNodesWithText("Подход").onLast().performScrollTo().performClick()
+        waitText("Противовес, кг")
+        val fields = compose.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
+        fields[0].performTextInput("8")
+        fields[1].performTextInput("90")
+        click("Сохранить")
+        waitText("Противовес не может превышать вес тела.")
+        fields[1].performTextReplacement("20")
+        shoot("70-gym-assistance") {
+            waitText("Рабочий вес: 60 кг")
+            compose.onNodeWithText(compose.activity.getString(R.string.set_invalid_error)).assertDoesNotExist()
+        }
+        click("Сохранить")
+        waitText("Отдых · $pull")
+        val saved = inBackground { app.repository.dao.allSets().single() }
+        assertEquals(-20.0, saved.weight!!, 1e-9)
+        assertEquals(8, saved.reps)
+        compose.onAllNodesWithText("Подход").onLast().performScrollTo().performClick()
+        waitText("Рабочий вес: 60 кг")
+        click("Отмена")
     }
 
     @Test fun firstLaunchTemplateAndResume() {

@@ -41,7 +41,11 @@ data class DefaultExercise(
     val equipmentType: EquipmentType? = null,
     /** Рабочий диапазон повторов для подсказки цели. */
     val reps: IntRange? = null,
+    /** Другие названия на тренажёрах и в программах тренировок. */
+    val aliases: List<String> = emptyList(),
 ) {
+    internal val searchNames by lazy { (listOf(nameRu, nameEn) + aliases).map(::exerciseKey).distinct() }
+
     fun toEntity(russian: Boolean) = ExerciseEntity(
         name = if (russian) nameRu else nameEn,
         trackReps = trackReps,
@@ -269,3 +273,20 @@ val MUSCLE_UPGRADES_1_31: List<Triple<List<String>, Set<Muscle>, Set<Muscle>>> b
 val MUSCLES_BY_NAME: Map<String, Set<Muscle>> =
     DEFAULT_EXERCISES.flatMap { listOf(it.nameRu to it.muscles, it.nameEn to it.muscles) }.toMap() +
         mapOf("Резинка на трицепс из за спины" to setOf(TRICEPS))
+
+internal val DEFAULT_ALL by lazy { DEFAULT_EXERCISES + EXERCISE_PACK_2 + EXERCISE_PACK_4 + EXERCISE_PACK_5 }
+
+private val separators = Regex("""[^\p{L}\p{N}]+""")
+
+internal fun exerciseKey(name: String): String =
+    name.lowercase().replace('ё', 'е').replace(separators, " ").trim()
+
+private val exerciseNames by lazy {
+    buildMap {
+        DEFAULT_ALL.forEach { exercise ->
+            exercise.searchNames.forEach { key -> put(key, exercise) }
+        }
+    }
+}
+
+internal fun standardExercise(name: String): DefaultExercise? = exerciseNames[exerciseKey(name)]

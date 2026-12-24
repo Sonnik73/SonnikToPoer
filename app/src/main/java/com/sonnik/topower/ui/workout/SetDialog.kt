@@ -79,6 +79,7 @@ private fun StepperField(
     decimal: Boolean,
     allowNegative: Boolean = false,
     supportingText: String? = null,
+    supportingError: Boolean = false,
 ) {
     fun bump(delta: Double) {
         val current = (if (decimal) parseDecimal(value) else parseInt(value)?.toDouble())
@@ -100,7 +101,10 @@ private fun StepperField(
     }
     // Длинная подсказка занимает всю строку, не сжимая поле между кнопками.
     if (supportingText != null) {
-        Text(supportingText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            supportingText, style = MaterialTheme.typography.bodySmall,
+            color = if (supportingError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -126,12 +130,19 @@ fun SetDialog(
     val byId = equipment.associateBy { it.id }
     val showWeight = exercise.trackWeight || exercise.useBodyWeight || equipmentType != null
     // Минус — помощь в упражнениях с весом тела; и в старых подходах, где он уже записан.
-    val allowNegativeWeight = exercise.useBodyWeight || (prefill?.weight ?: 0.0) < 0
+    // Старый подход с отягощением сохраняет знак, даже если позже выбрали гравитрон.
+    val assisted = equipmentType == EquipmentType.ASSISTED && exercise.useBodyWeight &&
+        (isNew || (prefill?.weight ?: 0.0) <= 0.0)
+    val allowNegativeWeight = !assisted && (exercise.useBodyWeight || (prefill?.weight ?: 0.0) < 0)
 
     var reps by rememberSaveable { mutableStateOf(prefill?.reps?.toString().orEmpty()) }
     var weight by rememberSaveable {
-        mutableStateOf(prefill?.takeIf { it.bandMin == null }?.weight?.let(::formatNumber).orEmpty())
+        val previous = prefill?.takeIf { it.bandMin == null }?.weight
+        val initial = if (assisted) previous?.takeIf { it <= 0.0 }?.let { -it } else previous
+        mutableStateOf(initial?.let(::formatNumber).orEmpty())
     }
+    val manualWeight = parseDecimal(weight)?.let { if (assisted && it > 0) -it else it }
+    val excessAssistance = assisted && bodyWeight != null && bodyWeight + (manualWeight ?: 0.0) < 0
     var minutes by rememberSaveable { mutableStateOf(prefill?.durationSec?.let { (it / 60).toString() }.orEmpty()) }
     var seconds by rememberSaveable { mutableStateOf(prefill?.durationSec?.let { (it % 60).toString() }.orEmpty()) }
     var distance by rememberSaveable { mutableStateOf(prefill?.distanceKm?.let(::formatNumber).orEmpty()) }
@@ -177,7 +188,6 @@ fun SetDialog(
         val min = parseInt(minutes)
         val sec = parseInt(seconds)
         val duration = if (min == null && sec == null) null else (min ?: 0) * 60 + (sec ?: 0)
-        val manualWeight = parseDecimal(weight)
         // Обычный снаряд остаётся привязанным, только если вес не меняли вручную.
         val single = selected.firstOrNull()?.let { byId[it] }?.takeIf { !isBand && it.weight == manualWeight }
         return SetValues(
@@ -212,10 +222,10 @@ fun SetDialog(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (equipmentType != null) {
+                if (equipmentType?.usesInventory == true) {
                     if (equipment.isEmpty()) {
                         Text(
-                            stringResource(R.string.no_equipment_of_type),
+                            stringResource(if (equipmentType == EquipmentType.BARBELL) R.string.barbell_total else R.string.no_equipment_of_type),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -262,18 +272,22 @@ fun SetDialog(
                     )
                 }
                 if (showWeight && !usesBands) {
-                    val extra = parseDecimal(weight) ?: 0.0
+                    val extra = manualWeight ?: 0.0
                     StepperField(
                         value = weight,
                         onValueChange = { weight = it },
-                        label = stringResource(
-                            if (exercise.useBodyWeight) R.string.extra_weight_label else R.string.weight_label
-                        ),
-                        // Отрицательный доп. вес — помощь (например, гравитрон), только для упражнений с весом тела.
+                        label = stringResource(when {
+                            assisted -> R.string.assistance_label
+                            exercise.useBodyWeight -> R.string.extra_weight_label
+                            else -> R.string.weight_label
+                        }),
                         step = WEIGHT_STEP,
                         decimal = true,
                         allowNegative = allowNegativeWeight,
+                        supportingError = excessAssistance,
                         supportingText = when {
+                            excessAssistance -> stringResource(R.string.assistance_limit)
+                            assisted && bodyWeight == null -> stringResource(R.string.assistance_hint)
                             exercise.useBodyWeight && bodyWeight != null ->
                                 stringResource(R.string.working_weight, formatNumber(bodyWeight + extra))
                             exercise.useBodyWeight -> stringResource(R.string.extra_weight_hint)
@@ -348,7 +362,7 @@ fun SetDialog(
                 val values = collect()
                 val empty = values.reps == null && values.weight == null &&
                     values.durationSec == null && values.distanceKm == null
-                if (invalid) {
+                if (invalid || excessAssistance) {
                     showError = false
                 } else if (empty) {
                     showError = true

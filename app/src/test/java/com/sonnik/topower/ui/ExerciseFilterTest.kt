@@ -2,6 +2,7 @@ package com.sonnik.topower.ui
 
 import com.sonnik.topower.data.EquipmentType
 import com.sonnik.topower.data.ExerciseEntity
+import com.sonnik.topower.data.EXERCISE_PACK_5
 import com.sonnik.topower.domain.Muscle
 import com.sonnik.topower.ui.exercises.BodyArea
 import com.sonnik.topower.ui.exercises.ToolFilter
@@ -44,6 +45,23 @@ class ExerciseFilterTest {
             listOf(ToolFilter.BODYWEIGHT, ToolFilter(EquipmentType.DUMBBELL), ToolFilter(EquipmentType.BAND), ToolFilter(EquipmentType.WEIGHT_VEST)),
             ToolFilter.available(all),
         )
+    }
+
+    @Test fun gymSearchUsesMachineLabelsInEitherLanguageAndRespectsFilters() {
+        val ru = EXERCISE_PACK_5.map { it.toEntity(true) }
+        val en = EXERCISE_PACK_5.map { it.toEntity(false) }
+        val machine = ToolFilter(EquipmentType.MACHINE)
+        val cable = ToolFilter(EquipmentType.CABLE)
+        assertEquals(machine, ToolFilter.available(ru).first())
+        assertEquals(30, filterExercises(ru, "", null, machine, ::name).size)
+        assertEquals(2, filterExercises(ru, "бабочка", null, machine, ::name).size)
+        assertEquals("Жим ногами в тренажёре",
+            filterExercises(ru.reversed(), "LEG  press", BodyArea.LEGS, machine, ::name).first().name)
+        assertEquals("Kneeling cable crunch", filterExercises(en, "молитва", BodyArea.CORE, cable, ::name).single().name)
+        assertEquals("Гакк-приседания", filterExercises(ru, "гакк присед", null, machine, ::name).single().name)
+        assertEquals(0, filterExercises(ru, "Хаммер", null, cable, ::name).size)
+        assertEquals(2, filterExercises(ru, "гравитрон", null, ToolFilter.BODYWEIGHT, ::name).size)
+        assertEquals(6, filterExercises(ru, "smith", null, ToolFilter(EquipmentType.SMITH), ::name).size)
     }
 
     @Test fun everyMuscleBelongsToOneArea() {

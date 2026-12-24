@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonnik.topower.R
+import com.sonnik.topower.data.exerciseKey
+import com.sonnik.topower.ui.exercises.matchesName
 import com.sonnik.topower.data.BodyWeightPoint
 import com.sonnik.topower.data.ExerciseEntity
 import com.sonnik.topower.data.GoalEntity
@@ -234,8 +236,8 @@ private fun LazyListScope.exerciseLinks(
             },
         )
     }
-    val term = query.trim()
-    val matches = exercises.filter { it.name.contains(term, ignoreCase = true) }
+    val term = exerciseKey(query)
+    val matches = exercises.filter { it.matchesName(term) }
     if (matches.isEmpty()) item { Text(stringResource(R.string.exercise_filter_nothing)) }
     items(matches, key = { "exercise-${it.id}" }) { exercise ->
         SectionCard(Modifier.clickable { onOpen(exercise.id) }) {

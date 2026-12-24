@@ -16,7 +16,7 @@ fun now(): Long = System.currentTimeMillis()
 /**
  * Упражнение из справочника. Набор измеряемых параметров задаётся флагами track*,
  * useBodyWeight означает, что рабочий вес = вес тела + дополнительный вес.
- * equipmentType — тип инвентаря ([EquipmentType]), из которого выбирается снаряд в подходе;
+ * equipmentType — тип инвентаря или тренажёра ([EquipmentType]),
  * bandAssist — резина помогает (её сопротивление вычитается из веса тела).
  */
 @Serializable
@@ -181,8 +181,10 @@ data class TemplateExerciseEntity(
     val updatedAt: Long = now(),
 )
 
-enum class EquipmentType {
-    DUMBBELL, KETTLEBELL, BARBELL, BAND, EXPANDER, WEIGHT_VEST, OTHER;
+enum class EquipmentType(val usesInventory: Boolean = true) {
+    DUMBBELL, KETTLEBELL, BARBELL, BAND, EXPANDER, WEIGHT_VEST, OTHER,
+    // Настройка нагрузки на самом тренажёре, без отдельных записей в инвентаре.
+    MACHINE(false), CABLE(false), SMITH(false), ASSISTED(false);
 
     val isBand: Boolean get() = this == BAND
     /** Снаряды, которые обычно берут парой. */

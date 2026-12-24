@@ -2,6 +2,8 @@ package com.sonnik.topower.ui.exercises
 
 import com.sonnik.topower.data.EquipmentType
 import com.sonnik.topower.data.ExerciseEntity
+import com.sonnik.topower.data.exerciseKey
+import com.sonnik.topower.data.standardExercise
 import com.sonnik.topower.domain.Muscle
 
 /** Крупные части тела для фильтра списка упражнений. */
@@ -25,11 +27,18 @@ data class ToolFilter(val type: EquipmentType?) {
         /** Варианты для списка: собственный вес и типы инвентаря, которые встречаются в упражнениях. */
         fun available(exercises: List<ExerciseEntity>): List<ToolFilter> {
             val types = exercises.mapNotNull { EquipmentType.of(it.equipmentType) }.toSet()
-            return listOfNotNull(BODYWEIGHT.takeIf { exercises.any { it.useBodyWeight } }) +
-                EquipmentType.entries.filter { it in types }.map { ToolFilter(it) }
+            val (inventory, gym) = EquipmentType.entries.filter { it in types }.partition { it.usesInventory }
+            return gym.map(::ToolFilter) +
+                listOfNotNull(BODYWEIGHT.takeIf { exercises.any { it.useBodyWeight } }) +
+                inventory.map(::ToolFilter)
         }
     }
 }
+
+/** Поиск по обоим языкам и названиям на тренажёрах, в том числе в истории. */
+internal fun ExerciseEntity.matchesName(key: String): Boolean =
+    key.isEmpty() || exerciseKey(name).contains(key) ||
+        standardExercise(name)?.searchNames?.any { key in it } == true
 
 /**
  * Отбор упражнений: [query] ищется в названии и в названиях основных мышц ([muscleName]),
@@ -42,11 +51,16 @@ fun filterExercises(
     tool: ToolFilter?,
     muscleName: (Muscle) -> String,
 ): List<ExerciseEntity> {
-    val q = query.trim().lowercase()
-    return exercises.filter { e ->
+    val q = exerciseKey(query)
+    val results = exercises.filter { e ->
+        if (tool != null && !tool.matches(e)) return@filter false
+        if (area == null && q.isEmpty()) return@filter true
         val muscles = Muscle.parse(e.muscles)
-        (q.isEmpty() || e.name.lowercase().contains(q) || muscles.any { muscleName(it).lowercase().contains(q) }) &&
-            (area == null || muscles.any { it in area.muscles }) &&
-            (tool == null || tool.matches(e))
+        (area == null || muscles.any { it in area.muscles }) &&
+            (e.matchesName(q) || q in exerciseKey(e.category) || muscles.any { q in exerciseKey(muscleName(it)) })
     }
+    // Точное совпадение (включая «leg press») должно идти перед вариантами движения.
+    val match = standardExercise(query) ?: return results
+    val (exact, variants) = results.partition { standardExercise(it.name) == match }
+    return exact + variants
 }

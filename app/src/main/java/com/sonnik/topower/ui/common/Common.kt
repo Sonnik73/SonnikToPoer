@@ -310,7 +310,7 @@ fun formatSet(
                 extra < 0 -> "$bw−${kg(-extra)}"
                 else -> bw
             }
-            if (bodyWeight != null) "$base (${kg(bodyWeight + extra)})" else base
+            if (bodyWeight != null && bodyWeight + extra >= 0.0) "$base (${kg(bodyWeight + extra)})" else base
         }
         bandText != null -> bandText
         weight != null && (exercise.trackWeight || exercise.equipmentType != null) ->

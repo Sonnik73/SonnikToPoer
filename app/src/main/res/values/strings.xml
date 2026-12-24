@@ -414,6 +414,17 @@
     <string name="eq_band">Resistance band</string>
     <string name="eq_expander">Expander (spring, grip)</string>
     <string name="eq_weight_vest">Weight vest / ankle weights</string>
+    <string name="eq_machine">Machine</string>
+    <string name="eq_machine_plural">Machines</string>
+    <string name="eq_cable">Cable</string>
+    <string name="eq_cable_plural">Cables</string>
+    <string name="eq_smith">Smith machine</string>
+    <string name="eq_assisted">Assisted machine</string>
+    <string name="barbell_total">Enter the total weight of the bar and plates.</string>
+    <string name="assistance_label">Assistance, kg</string>
+    <string name="assistance_hint">Enter the assistance shown on the machine. Add your body weight to the workout to calculate the load.</string>
+    <string name="assistance_limit">Assistance cannot exceed body weight.</string>
+    <string name="suggest_less_help">reduce assistance</string>
     <string name="eq_other">Other</string>
     <string name="eq_dumbbell_plural">Dumbbells</string>
     <string name="eq_kettlebell_plural">Kettlebells</string>

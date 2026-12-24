@@ -32,6 +32,16 @@ class StatsTest {
         assertNull(effectiveWeight(set("w", 0, reps = 5, useBody = true)))
     }
 
+    @Test fun assistanceIsSubtractedOnlyWhenBodyWeightIsKnown() {
+        val assisted = set("a", 1, reps = 8, body = 80.0, weight = -20.0, useBody = true)
+        val missing = assisted.copy(bodyWeight = null)
+        assertNull(effectiveWeight(missing))
+        assertNull(effectiveWeight(assisted.copy(bodyWeight = 15.0)))
+        val stats = computeExerciseStats(listOf(assisted, missing.copy(workoutId = "b")), pullUps)!!
+        assertEquals(60.0, stats.metrics.single { it.metric == Metric.WEIGHT }.best.value, 1e-9)
+        assertEquals(480.0, stats.metrics.single { it.metric == Metric.VOLUME }.best.value, 1e-9)
+    }
+
     @Test
     fun benchStatsIgnoreWarmupAndTrackStartAndMax() {
         val records = listOf(

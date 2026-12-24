@@ -171,7 +171,7 @@ fun EquipmentEditDialog(initial: EquipmentEntity?, onDismiss: () -> Unit, onDele
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.equipment_type), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EquipmentType.entries.forEach { t ->
+                    EquipmentType.entries.filter { it.usesInventory }.forEach { t ->
                         FilterChip(
                             selected = t == type,
                             onClick = { type = t },

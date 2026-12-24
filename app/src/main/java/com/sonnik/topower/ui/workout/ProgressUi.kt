@@ -122,7 +122,9 @@ fun plateauSuggestions(exercise: ExerciseEntity, record: SetWithContext?, equipm
     val weight = abs(set?.weight ?: 0.0)
     val available = equipment.filter { !it.archived && it.type == exercise.equipmentType }
 
-    if (type?.isBand == true) {
+    if (type == EquipmentType.ASSISTED) {
+        if (weight > 0.0) options += stringResource(R.string.suggest_less_help)
+    } else if (type?.isBand == true) {
         // Резина сопротивляется — нужна туже; помогает — нужна слабее.
         val next = if (exercise.bandAssist) {
             available.filter { (it.maxResistance ?: 0.0) < weight }.maxByOrNull { it.maxResistance ?: 0.0 }

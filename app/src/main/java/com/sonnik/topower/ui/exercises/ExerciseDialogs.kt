@@ -19,6 +19,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -40,8 +42,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonnik.topower.R
+import com.sonnik.topower.data.exerciseKey
+import com.sonnik.topower.data.standardExercise
+import com.sonnik.topower.ui.muscles.muscleName
 import com.sonnik.topower.data.AppSettings
 import com.sonnik.topower.data.EquipmentType
 import com.sonnik.topower.domain.Muscle
@@ -69,6 +75,8 @@ fun CheckRow(checked: Boolean, text: String, onChange: (Boolean) -> Unit, enable
         Text(text)
     }
 }
+
+private fun musclesForName(name: String) = standardExercise(name)?.muscles ?: suggestMuscles(name)
 
 /**
  * Создание или редактирование упражнения. [onSaved] вызывается после записи в базу,
@@ -98,14 +106,15 @@ fun ExerciseEditDialog(
     var repMax by rememberSaveable { mutableStateOf(initial?.repMax?.toString() ?: "") }
     // Новому упражнению мышцы сразу подбираются по названию (если оно уже известно).
     var muscles by rememberSaveable {
-        mutableStateOf(initial?.muscles ?: Muscle.format(suggestMuscles(initialName)))
+        mutableStateOf(initial?.muscles ?: Muscle.format(musclesForName(initialName)))
     }
     val defaultRest by LocalAppSettings.current.defaultRestSec.collectAsStateWithLifecycle()
     var showErrors by rememberSaveable { mutableStateOf(false) }
     var muscleGuide by rememberSaveable { mutableStateOf(false) }
 
     val nameError = name.isBlank()
-    val trackError = !(reps || weight || time || distance || bodyWeight)
+    val assisted = equipmentType == EquipmentType.ASSISTED
+    val trackError = !(reps || weight || time || distance || bodyWeight || assisted)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -143,8 +152,8 @@ fun ExerciseEditDialog(
                     MuscleGuideButton { muscleGuide = true }
                     Spacer(Modifier.weight(1f))
                     TextButton(
-                        onClick = { muscles = Muscle.format(suggestMuscles(name)) },
-                        enabled = suggestMuscles(name).isNotEmpty(),
+                        onClick = { muscles = Muscle.format(musclesForName(name)) },
+                        enabled = musclesForName(name).isNotEmpty(),
                     ) { Text(stringResource(R.string.muscles_suggest)) }
                 }
                 MusclePicker(Muscle.parse(muscles)) { muscles = Muscle.format(it) }
@@ -166,9 +175,9 @@ fun ExerciseEditDialog(
                     )
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                CheckRow(bodyWeight, stringResource(R.string.use_body_weight), { bodyWeight = it })
+                CheckRow(assisted || bodyWeight, stringResource(R.string.use_body_weight), { bodyWeight = it }, enabled = !assisted)
                 Text(
-                    stringResource(R.string.use_body_weight_hint),
+                    stringResource(if (assisted) R.string.assistance_hint else R.string.use_body_weight_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -268,7 +277,7 @@ fun ExerciseEditDialog(
                     trackWeight = weight,
                     trackTime = time,
                     trackDistance = distance,
-                    useBodyWeight = bodyWeight,
+                    useBodyWeight = assisted || bodyWeight,
                     equipmentType = equipmentType?.name,
                     bandAssist = equipmentType == EquipmentType.BAND && bodyWeight && bandAssist,
                     restSec = parseInt(rest)?.coerceIn(AppSettings.MIN_REST_SEC, AppSettings.MAX_REST_SEC),
@@ -287,6 +296,24 @@ fun ExerciseEditDialog(
     )
 }
 
+@Composable
+private fun CreateExerciseRow(query: String, onCreate: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onCreate)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Add, contentDescription = null, Modifier.padding(horizontal = 12.dp))
+        Text(
+            if (query.isBlank()) stringResource(R.string.new_exercise)
+            else stringResource(R.string.create_exercise_named, query.trim()),
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
 /** Выбор нескольких упражнений из справочника с поиском и созданием нового. */
 @Composable
 fun ExercisePickerDialog(
@@ -300,11 +327,16 @@ fun ExercisePickerDialog(
     val selected = remember { mutableStateListOf<String>() }
     var creating by rememberSaveable { mutableStateOf(false) }
 
-    val filtered = exercises.filter {
-        query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) ||
-            it.category.contains(query.trim(), ignoreCase = true)
+    var toolKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val tools = remember(exercises) { ToolFilter.available(exercises) }
+    val tool = tools.firstOrNull { it.key == toolKey }
+    val muscleNames = Muscle.entries.associateWith { muscleName(it) }
+    val filtered = remember(exercises, query, tool, muscleNames) {
+        filterExercises(exercises, query, null, tool) { muscleNames.getValue(it) }
     }
-    val exactMatch = exercises.any { it.name.equals(query.trim(), ignoreCase = true) }
+    val key = exerciseKey(query)
+    val match = standardExercise(query)
+    val exactMatch = filtered.any { exerciseKey(it.name) == key || (match != null && standardExercise(it.name) == match) }
 
     if (creating) {
         ExerciseEditDialog(
@@ -321,6 +353,8 @@ fun ExercisePickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
         title = { Text(stringResource(R.string.select_exercises)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -328,28 +362,19 @@ fun ExercisePickerDialog(
                     value = query,
                     onValueChange = { query = it },
                     label = { Text(stringResource(R.string.search_hint)) },
+                    trailingIcon = if (query.isBlank()) null else {
+                        {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Filled.Clear, stringResource(R.string.exercise_filter_reset))
+                            }
+                        }
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    if (!exactMatch) {
-                        item {
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable { creating = true }
-                                    .padding(vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Filled.Add, contentDescription = null, Modifier.padding(horizontal = 12.dp))
-                                Text(
-                                    if (query.isBlank()) stringResource(R.string.new_exercise)
-                                    else stringResource(R.string.create_exercise_named, query.trim()),
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                    }
+                ToolChips(tools, tool, onTool = { toolKey = if (tool == it) null else it.key })
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                    if (query.isBlank()) item { CreateExerciseRow(query) { creating = true } }
                     items(filtered, key = { it.id }) { exercise ->
                         CheckRow(
                             checked = exercise.id in selected,
@@ -360,6 +385,7 @@ fun ExercisePickerDialog(
                             },
                         )
                     }
+                    if (query.isNotBlank() && !exactMatch) item { CreateExerciseRow(query) { creating = true } }
                 }
             }
         },

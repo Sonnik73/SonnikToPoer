@@ -31,11 +31,14 @@ private fun nextLoad(exercise: ExerciseEntity, weight: Double, equipment: List<E
     val type = EquipmentType.of(exercise.equipmentType)
     val available = equipment.filter { !it.archived && it.type == exercise.equipmentType }
     val candidates = when {
-        type?.isBand == true -> available.mapNotNull { eq ->
+        type == EquipmentType.ASSISTED ->
+            return if (weight < 0.0) (weight + WEIGHT_STEP).coerceAtMost(0.0) to null else null
+        type?.usesInventory != true || (type == EquipmentType.BARBELL && available.isEmpty()) ->
+            return (weight + WEIGHT_STEP) to null
+        type.isBand -> available.mapNotNull { eq ->
             eq.maxResistance?.let { (if (exercise.bandAssist) -it else it) to eq }
         }
-        type != null -> available.mapNotNull { eq -> eq.weight?.let { it to eq } }
-        else -> return (weight + WEIGHT_STEP) to null
+        else -> available.mapNotNull { eq -> eq.weight?.let { it to eq } }
     }
     return candidates.filter { it.first > weight + 1e-9 }.minByOrNull { it.first }
 }
@@ -86,7 +89,9 @@ fun TargetLine(
 ) {
     val sets = formatSet(target.set, exercise, null, equipment) + if (target.sets > 1) " ×${target.sets}" else ""
     val note = when (target.target.kind) {
-        TargetKind.MORE_LOAD -> stringResource(R.string.target_more_load)
+        TargetKind.MORE_LOAD -> stringResource(
+            if (exercise.equipmentType == EquipmentType.ASSISTED.name) R.string.suggest_less_help else R.string.target_more_load
+        )
         TargetKind.MAKE_HARDER -> stringResource(R.string.target_harder)
         else -> null
     }

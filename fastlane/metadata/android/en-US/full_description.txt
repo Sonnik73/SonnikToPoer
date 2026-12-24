@@ -2,6 +2,7 @@ Log sets at home or in the gym without an account or internet connection. Start 
 
 <b>During a workout</b>
 <ul>
+<li>Search by English or Russian exercise names. Filter by machines, cables, Smith machine or assisted machine. Enter the assistance shown on the stack for pull-ups and dips.</li>
 <li>Track reps, weight, time and distance. Mark warm-up sets separately.</li>
 <li>Check your last result and today's target. Pick a weight from your equipment list.</li>
 <li>The rest timer starts after each set. Allow notifications to get an alert while the screen is locked.</li>

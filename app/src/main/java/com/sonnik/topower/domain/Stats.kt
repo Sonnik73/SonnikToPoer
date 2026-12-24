@@ -38,7 +38,9 @@ enum class Metric { WEIGHT, REPS, E1RM, VOLUME, TIME, DISTANCE }
 /** Рабочий вес: при учёте собственного веса = вес тела + дополнительный вес. */
 fun effectiveWeight(r: SetRecord): Double? =
     if (r.useBodyWeight) {
-        if (r.bodyWeight == null && r.weight == null) null else (r.bodyWeight ?: 0.0) + (r.weight ?: 0.0)
+        // Без веса тела противовес не определяет рабочий вес и тоннаж.
+        if (r.bodyWeight == null && r.weight == null) null
+        else ((r.bodyWeight ?: 0.0) + (r.weight ?: 0.0)).takeIf { it >= 0.0 }
     } else {
         r.weight
     }

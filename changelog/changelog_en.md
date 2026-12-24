@@ -1,5 +1,10 @@
 # What's new in SonnikToPower
 
+## 1.64
+- 60 new gym exercises include technique cues, target muscles and rep ranges
+- Filter by machines, cables, Smith machine or assisted machine while building a workout. Search by familiar gym names in English or Russian
+- For assisted pull-ups and dips, enter the assistance shown on the stack. The app subtracts it from your body weight
+
 ## 1.63
 - Statistics now has separate overview and exercise tabs. The health tab appears when watch data is available. Tap a metric to switch charts
 - Search exercises by name and open a chart for the same period you selected in Statistics
