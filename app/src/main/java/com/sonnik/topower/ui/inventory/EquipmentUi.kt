@@ -66,6 +66,7 @@ fun equipmentTypeLabel(type: EquipmentType, plural: Boolean = false): String = s
         EquipmentType.DIP_BARS -> R.string.eq_dip_bars
         EquipmentType.AB_STATION -> R.string.eq_ab_station
         EquipmentType.BENCH -> R.string.eq_bench
+        EquipmentType.PREACHER_BENCH -> R.string.eq_preacher_bench
         EquipmentType.OTHER -> if (plural) R.string.eq_other_plural else R.string.eq_other
     }
 )

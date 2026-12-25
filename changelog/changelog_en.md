@@ -1,5 +1,10 @@
 # What's new in SonnikToPower
 
+## 1.66
+- Open My gym in Inventory to add a preacher bench. If you already have the full 1.65 preset, only the new bench will appear
+- Added preacher hammer curls and barbell preacher curls. Search for “preacher bench” to see both alongside the dumbbell preacher curl
+- Your dumbbell preacher curl keeps its history and place in templates. It still works with an adjustable bench
+
 ## 1.65
 - Open My gym in Inventory to select equipment, including a 16 kg kettlebell and 5, 10 and 20 kg bags. Enter barbell, plate and dumbbell weights per set
 - 32 new exercises include technique cues and rep ranges. Filter by My gym to see exercises for your equipment

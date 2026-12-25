@@ -29,14 +29,15 @@ class ExercisePackTest {
         val all = DEFAULT_ALL
         assertEquals(all.size, all.map { it.nameRu.lowercase() }.toSet().size)
         assertEquals(all.size, all.map { it.nameEn.lowercase() }.toSet().size)
-        (EXERCISE_PACK_2 + EXERCISE_PACK_4 + EXERCISE_PACK_5 + EXERCISE_PACK_6).forEach { e ->
+        (EXERCISE_PACK_2 + EXERCISE_PACK_4 + EXERCISE_PACK_5 + EXERCISE_PACK_6 + EXERCISE_PACK_7).forEach { e ->
             e.reps?.let { assertTrue(e.nameRu, it.first in 1..it.last) }
             assertTrue(e.nameRu, e.trackReps == (e.reps != null))
         }
     }
 
     @Test fun gymPackHasTechniqueTargetsAndUniqueNamesInBothLanguages() {
-        assertEquals(175, DEFAULT_ALL.size)
+        assertEquals(177, DEFAULT_ALL.size)
+        assertEquals(2, EXERCISE_PACK_7.size)
         assertEquals(32, EXERCISE_PACK_6.size)
         assertEquals(60, EXERCISE_PACK_5.size)
         assertEquals(
@@ -81,11 +82,11 @@ class ExercisePackTest {
             dao.upsertSet(set)
             val old = repo.exportBackup()
             repo.seedDefaultsIfNeeded(settings, russian = false)
-            assertEquals(60 + EXERCISE_PACK_6.size, dao.exerciseCount())
+            assertEquals(60 + EXERCISE_PACK_6.size + EXERCISE_PACK_7.size, dao.exerciseCount())
             assertTrue(dao.allExercises().containsAll(personal))
             assertTrue(dao.allExercises().any { it.name == "Barbell curl" })
             repo.importBackup(old)
-            assertEquals(60 + EXERCISE_PACK_6.size, dao.exerciseCount())
+            assertEquals(60 + EXERCISE_PACK_6.size + EXERCISE_PACK_7.size, dao.exerciseCount())
             assertTrue(dao.allExercises().containsAll(personal))
             assertEquals(listOf(item), dao.allWorkoutExercises())
             assertEquals(listOf(set), dao.allSets())
@@ -93,8 +94,8 @@ class ExercisePackTest {
             repo.deleteOrArchiveExercise(deleted)
             repo.seedDefaultsIfNeeded(settings, russian = true)
             repo.importBackup(repo.exportBackup())
-            assertEquals(6, settings.exercisePack)
-            assertEquals(59 + EXERCISE_PACK_6.size, dao.exerciseCount())
+            assertEquals(7, settings.exercisePack)
+            assertEquals(59 + EXERCISE_PACK_6.size + EXERCISE_PACK_7.size, dao.exerciseCount())
             assertTrue(dao.allExercises().none { it.name == deleted.name })
         } finally {
             db.close()
@@ -113,7 +114,7 @@ class ExercisePackTest {
             repo.seedDefaultsIfNeeded(settings, russian = true)
             repo.seedDefaultsIfNeeded(settings, russian = true)
             val names = db.dao().allExercises().map { it.name }
-            assertEquals(2 + EXERCISE_PACK_2.size - 1 + EXERCISE_PACK_4.size + EXERCISE_PACK_5.size + EXERCISE_PACK_6.size, names.size)
+            assertEquals(2 + EXERCISE_PACK_2.size - 1 + EXERCISE_PACK_4.size + EXERCISE_PACK_5.size + EXERCISE_PACK_6.size + EXERCISE_PACK_7.size, names.size)
             assertEquals(1, names.count { it == "Жим гантелей лёжа" })
             assertEquals(12, db.dao().allExercises().first { it.name == "Махи гантелями в стороны" }.repMin)
         } finally {
@@ -187,7 +188,7 @@ class ExercisePackTest {
             assertEquals(TECHNIQUE.getValue("Планка").first, byName.getValue("Планка").technique)
             assertEquals("Моя техника", byName.getValue("Пресс с роликом").technique)
             assertEquals("", byName.getValue("Моё").technique)
-            assertEquals(6, settings.exercisePack)
+            assertEquals(7, settings.exercisePack)
         } finally {
             db.close()
         }
@@ -217,7 +218,7 @@ class ExercisePackTest {
             // Уже есть с таким названием — не дублируем.
             assertEquals(1, byName.getValue("Австралийские подтягивания").size)
             assertEquals("TIBIALIS", byName.getValue("Подъёмы носков стоя у стены").single().muscles)
-            assertEquals(6, settings.exercisePack)
+            assertEquals(7, settings.exercisePack)
         } finally {
             db.close()
         }
@@ -242,7 +243,7 @@ class ExercisePackTest {
             val added = EXERCISE_PACK_4.first { it.nameRu == "Подъёмы носков стоя у стены" }
             val addedName = listOf(added.nameRu, added.nameEn).first { it in byName }
             assertTrue("Моё" in byName)
-            assertEquals(6, settings.exercisePack)
+            assertEquals(7, settings.exercisePack)
 
             // Новая копия помнит уровень набора: удалённое пользователем упражнение не возвращается.
             repo.deleteOrArchiveExercise(byName.getValue(addedName))

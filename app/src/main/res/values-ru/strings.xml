@@ -427,12 +427,13 @@
     <string name="eq_pull_up_bar">Турник</string>
     <string name="eq_dip_bars">Брусья</string>
     <string name="eq_ab_station">Упор для пресса на брусьях</string>
+    <string name="eq_preacher_bench">Скамья Скотта</string>
     <string name="eq_bench">Регулируемая скамья</string>
     <string name="my_gym">Мой зал</string>
     <string name="gym_stations">Станции и насадки</string>
     <string name="gym_free_weights">Свободные веса</string>
     <string name="gym_pulley">Верхний блок и насадки</string>
-    <string name="gym_supports">Турник, брусья и скамья</string>
+    <string name="gym_supports">Турник, брусья и скамьи</string>
     <string name="gym_attachment">Насадка верхнего блока</string>
     <string name="gym_choose">Отметьте, что есть в зале. Уже добавленные предметы скрыты.</string>
     <string name="gym_ready">Весь набор уже в инвентаре. В упражнениях выберите фильтр «Мой зал».</string>

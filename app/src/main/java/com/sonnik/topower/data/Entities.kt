@@ -186,11 +186,11 @@ enum class EquipmentType(val usesInventory: Boolean = true) {
     // Настройка нагрузки на самом тренажёре, без отдельных записей в инвентаре.
     MACHINE(false), CABLE(false), SMITH(false), ASSISTED(false),
     SANDBAG, PLATE, HIGH_PULLEY, ROPE, STRAIGHT_HANDLE, CURVED_HANDLE,
-    PULL_UP_BAR, DIP_BARS, AB_STATION, BENCH;
+    PULL_UP_BAR, DIP_BARS, AB_STATION, BENCH, PREACHER_BENCH;
 
     val isHandle: Boolean get() = this == ROPE || this == STRAIGHT_HANDLE || this == CURVED_HANDLE
     val isBodySupport: Boolean get() = this == PULL_UP_BAR || this == DIP_BARS || this == AB_STATION
-    val hasNoLoad: Boolean get() = isHandle || isBodySupport || this == HIGH_PULLEY || this == BENCH
+    val hasNoLoad: Boolean get() = isHandle || isBodySupport || this == HIGH_PULLEY || this == BENCH || this == PREACHER_BENCH
     val allowsManualWeight: Boolean get() = this == BARBELL || this == PLATE || this == DUMBBELL
 
     val isBand: Boolean get() = this == BAND

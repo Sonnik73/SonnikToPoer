@@ -49,6 +49,7 @@ import com.sonnik.topower.data.BackupCounts
 import com.sonnik.topower.data.BackupFile
 import com.sonnik.topower.domain.ReleaseInfo
 import com.sonnik.topower.data.EquipmentEntity
+import com.sonnik.topower.data.EquipmentType
 import com.sonnik.topower.data.ExerciseEntity
 import com.sonnik.topower.data.EXERCISE_PACK_5
 import com.sonnik.topower.data.GYM_ITEMS
@@ -149,7 +150,7 @@ class ScreenshotTest {
         tab("Exercises")
         waitText("Тренажёры")
         click("Тренажёры")
-        shoot("67-gym-machines") { waitText("Найдено: 30 из 175") }
+        shoot("67-gym-machines") { waitText("Найдено: 30 из 177") }
         compose.onNode(hasSetTextAction()).performTextInput("leg press")
         waitText("Жим ногами в тренажёре")
         shoot("68-gym-search") { waitText("Жим одной ногой в тренажёре") }
@@ -215,20 +216,40 @@ class ScreenshotTest {
         tab("Inventory")
         waitText(compose.activity.getString(R.string.no_equipment))
         compose.onNodeWithText("Мой зал").assertIsEnabled().performClick()
-        shoot("71-local-gym") { waitText("Добавить (15)") }
+        shoot("71-local-gym") { waitText("Добавить (16)") }
         click("Гиря · 16 кг")
-        waitText("Добавить (14)")
+        waitText("Добавить (15)")
         click("Гиря · 16 кг")
-        compose.onNodeWithText("Добавить (15)").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(10_000) { inBackground { app.repository.dao.allEquipment().size == 15 } }
+        compose.onNodeWithText("Добавить (16)").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(10_000) { inBackground { app.repository.dao.allEquipment().size == 16 } }
         waitText("Мешки с ручками")
         shoot("72-gym-inventory") { waitText("16 кг") }
         tab("Exercises")
         val gym = hasText("Мой зал") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
         compose.onNode(gym).assertIsDisplayed().performClick()
         compose.onNode(hasSetTextAction()).performTextInput("мешок")
-        shoot("73-gym-bag") { waitText("Найдено: 6 из 175") }
+        shoot("73-gym-bag") { waitText("Найдено: 6 из 177") }
         compose.onNode(gym).assertIsSelected()
+        compose.onNode(hasSetTextAction()).performTextReplacement("скамья Скотта")
+        shoot("77-preacher-exercises") { waitText("Найдено: 3 из 177") }
+        waitText("Молотки на скамье Скотта")
+        compose.onNodeWithText("Сгибание рук в тренажёре Скотта").assertDoesNotExist()
+    }
+
+    @Test fun firstLaunchGymPreacherBenchUpgrade() {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        waitText("Позже")
+        click("Позже")
+        inBackground {
+            app.repository.addGymEquipment(GYM_ITEMS.filterNot { it.type == EquipmentType.PREACHER_BENCH })
+        }
+        tab("Inventory")
+        waitText("Мешки с ручками")
+        compose.onNode(hasText("Мой зал") and SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected)).performClick()
+        waitText("Скамья Скотта")
+        shoot("76-preacher-bench") { waitText("Добавить (1)") }
+        compose.onNodeWithText("Добавить (1)").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(10_000) { inBackground { app.repository.dao.allEquipment().size == 16 } }
     }
 
     @Test fun firstLaunchGymManualAndFixedWeights() {

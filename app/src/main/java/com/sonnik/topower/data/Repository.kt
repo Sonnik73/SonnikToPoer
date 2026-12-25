@@ -116,12 +116,17 @@ class Repository(
             settings.exercisePack = 4
         }
         // Учитываем оба языка, названия на тренажёрах и архив. Сохраняем ID и историю.
-        if (settings.exercisePack < 6) {
+        val level = settings.exercisePack
+        if (level < 7) {
             val existing = dao.allExercises().mapNotNull { standardExercise(it.name) }.toSet()
-            val pack = if (settings.exercisePack < 5) EXERCISE_PACK_5 + EXERCISE_PACK_6 else EXERCISE_PACK_6
+            val pack = buildList {
+                if (level < 5) addAll(EXERCISE_PACK_5)
+                if (level < 6) addAll(EXERCISE_PACK_6)
+                addAll(EXERCISE_PACK_7)
+            }
             val added = pack.filterNot { it in existing }.map { it.toEntity(russian) }
             if (added.isNotEmpty()) dao.insertExercises(added)
-            settings.exercisePack = 6
+            settings.exercisePack = 7
         }
     }
 

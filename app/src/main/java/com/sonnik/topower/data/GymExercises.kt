@@ -19,7 +19,7 @@ internal class GymExercise(
     val exercise = DefaultExercise(
         ru, en, muscles, useBodyWeight = type == ASSISTED || type.isBodySupport,
         equipmentType = type, reps = reps, aliases = aliases.toList(),
-        support = support, handles = handles,
+        supports = setOfNotNull(support), handles = handles,
     )
     val technique = techniqueRu to techniqueEn
 }

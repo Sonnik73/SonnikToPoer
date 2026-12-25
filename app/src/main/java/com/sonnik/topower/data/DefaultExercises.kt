@@ -43,8 +43,8 @@ data class DefaultExercise(
     val reps: IntRange? = null,
     /** Другие названия на тренажёрах и в программах тренировок. */
     val aliases: List<String> = emptyList(),
-    /** Дополнительная опора (например, скамья для жима гантелей). */
-    val support: EquipmentType? = null,
+    /** Дополнительная опора. Если вариантов несколько, достаточно одной из них. */
+    val supports: Set<EquipmentType> = emptySet(),
     /** Взаимозаменяемые насадки верхнего блока. */
     val handles: Set<EquipmentType> = emptySet(),
 ) {
@@ -68,14 +68,14 @@ private val PLANK = DefaultExercise("Планка", "Plank", setOf(ABS), trackRe
 
 val DEFAULT_EXERCISES = listOf(
     DefaultExercise("Отжимания на упорах", "Push-ups on handles", setOf(CHEST, TRICEPS, FRONT_DELTS, SERRATUS), useBodyWeight = true),
-    DefaultExercise("Разводка гантелей на скамье", "Dumbbell bench fly", setOf(CHEST), equipmentType = EquipmentType.DUMBBELL, support = EquipmentType.BENCH),
-    DefaultExercise("Резинка на перекладине, на трицепс", "Band triceps pushdown from bar", setOf(TRICEPS), equipmentType = EquipmentType.BAND, support = EquipmentType.PULL_UP_BAR),
+    DefaultExercise("Разводка гантелей на скамье", "Dumbbell bench fly", setOf(CHEST), equipmentType = EquipmentType.DUMBBELL, supports = setOf(EquipmentType.BENCH)),
+    DefaultExercise("Резинка на перекладине, на трицепс", "Band triceps pushdown from bar", setOf(TRICEPS), equipmentType = EquipmentType.BAND, supports = setOf(EquipmentType.PULL_UP_BAR)),
     DefaultExercise("Резинка на трицепс из-за спины", "Overhead band triceps extension", setOf(TRICEPS), equipmentType = EquipmentType.BAND),
     DefaultExercise("Тяга Ли Хейни", "Lee Haney row", setOf(REAR_DELTS, TRAPS, LATS)),
     DefaultExercise("Молотки с гантелями", "Dumbbell hammer curls", setOf(BICEPS, BRACHIALIS, BRACHIORADIALIS), equipmentType = EquipmentType.DUMBBELL),
     DefaultExercise("Молоточек с упором в бедро", "Concentration hammer curl", setOf(BICEPS, BRACHIALIS, BRACHIORADIALIS), equipmentType = EquipmentType.DUMBBELL),
-    DefaultExercise("Подтягивания узким обратным хватом", "Close-grip chin-ups", setOf(LATS, BICEPS, BRACHIALIS, TERES_MAJOR), useBodyWeight = true, support = EquipmentType.PULL_UP_BAR),
-    DefaultExercise("Подтягивания прямым широким хватом", "Wide-grip pull-ups", setOf(LATS, TERES_MAJOR, BRACHIALIS), useBodyWeight = true, support = EquipmentType.PULL_UP_BAR),
+    DefaultExercise("Подтягивания узким обратным хватом", "Close-grip chin-ups", setOf(LATS, BICEPS, BRACHIALIS, TERES_MAJOR), useBodyWeight = true, supports = setOf(EquipmentType.PULL_UP_BAR)),
+    DefaultExercise("Подтягивания прямым широким хватом", "Wide-grip pull-ups", setOf(LATS, TERES_MAJOR, BRACHIALIS), useBodyWeight = true, supports = setOf(EquipmentType.PULL_UP_BAR)),
     DefaultExercise("Средняя дельта с эспандером", "Band lateral raise", setOf(SIDE_DELTS), equipmentType = EquipmentType.BAND),
     DefaultExercise("Пресс с роликом", "Ab wheel rollout", setOf(ABS), useBodyWeight = true),
     PLANK,
@@ -100,16 +100,16 @@ private val VEST = EquipmentType.WEIGHT_VEST
  */
 val EXERCISE_PACK_2 = listOf(
     // Грудь
-    DefaultExercise("Жим гантелей лёжа", "Dumbbell bench press", setOf(CHEST, TRICEPS, FRONT_DELTS), equipmentType = DB, reps = 8..12, support = EquipmentType.BENCH),
+    DefaultExercise("Жим гантелей лёжа", "Dumbbell bench press", setOf(CHEST, TRICEPS, FRONT_DELTS), equipmentType = DB, reps = 8..12, supports = setOf(EquipmentType.BENCH)),
     DefaultExercise("Отжимания в жилете", "Weighted vest push-ups", setOf(CHEST, TRICEPS, FRONT_DELTS, SERRATUS), useBodyWeight = true, equipmentType = VEST, reps = 10..25),
     DefaultExercise("Сведение рук с резиной перед грудью", "Band chest fly", setOf(CHEST), equipmentType = BAND, reps = 12..20),
     // Плечи
     DefaultExercise("Подъём гантелей перед собой", "Dumbbell front raise", setOf(FRONT_DELTS), equipmentType = DB, reps = 10..15),
-    DefaultExercise("Жим гантелей сидя", "Seated dumbbell shoulder press", setOf(FRONT_DELTS, SIDE_DELTS, TRICEPS), equipmentType = DB, reps = 8..12, support = EquipmentType.BENCH),
+    DefaultExercise("Жим гантелей сидя", "Seated dumbbell shoulder press", setOf(FRONT_DELTS, SIDE_DELTS, TRICEPS), equipmentType = DB, reps = 8..12, supports = setOf(EquipmentType.BENCH)),
     DefaultExercise("Жим резины вверх стоя", "Band overhead press", setOf(FRONT_DELTS, TRICEPS), equipmentType = BAND, reps = 10..20),
     DefaultExercise("Махи гантелями в стороны", "Dumbbell lateral raise", setOf(SIDE_DELTS), equipmentType = DB, reps = 12..20),
     DefaultExercise("Тяга гантелей к подбородку", "Dumbbell upright row", setOf(SIDE_DELTS, TRAPS), equipmentType = DB, reps = 10..15),
-    DefaultExercise("Жим Арнольда", "Arnold press", setOf(SIDE_DELTS, FRONT_DELTS), equipmentType = DB, reps = 8..12, support = EquipmentType.BENCH),
+    DefaultExercise("Жим Арнольда", "Arnold press", setOf(SIDE_DELTS, FRONT_DELTS), equipmentType = DB, reps = 8..12, supports = setOf(EquipmentType.BENCH)),
     DefaultExercise("Разводка гантелей в наклоне", "Bent-over dumbbell reverse fly", setOf(REAR_DELTS, INFRASPINATUS), equipmentType = DB, reps = 12..20),
     DefaultExercise("Растяжка резины перед грудью", "Band pull-apart", setOf(REAR_DELTS, TRAPS, INFRASPINATUS), equipmentType = BAND, reps = 15..25),
     DefaultExercise("Растяжка пружинного эспандера", "Spring chest expander pull", setOf(REAR_DELTS, TRAPS, INFRASPINATUS), equipmentType = EquipmentType.EXPANDER, reps = 10..20),
@@ -118,8 +118,8 @@ val EXERCISE_PACK_2 = listOf(
     DefaultExercise("Шраги с резиной", "Band shrugs", setOf(TRAPS), equipmentType = BAND, reps = 15..25),
     DefaultExercise("Тяга резины к лицу", "Band face pull", setOf(TRAPS, REAR_DELTS, INFRASPINATUS), equipmentType = BAND, reps = 15..20),
     // Спина
-    DefaultExercise("Тяга гантели одной рукой в наклоне", "One-arm dumbbell row", setOf(LATS, TERES_MAJOR), equipmentType = DB, reps = 8..12, support = EquipmentType.BENCH),
-    DefaultExercise("Подтягивания в жилете", "Weighted vest pull-ups", setOf(LATS, BICEPS, TERES_MAJOR, BRACHIALIS), useBodyWeight = true, equipmentType = VEST, reps = 5..10, support = EquipmentType.PULL_UP_BAR),
+    DefaultExercise("Тяга гантели одной рукой в наклоне", "One-arm dumbbell row", setOf(LATS, TERES_MAJOR), equipmentType = DB, reps = 8..12, supports = setOf(EquipmentType.BENCH)),
+    DefaultExercise("Подтягивания в жилете", "Weighted vest pull-ups", setOf(LATS, BICEPS, TERES_MAJOR, BRACHIALIS), useBodyWeight = true, equipmentType = VEST, reps = 5..10, supports = setOf(EquipmentType.PULL_UP_BAR)),
     DefaultExercise("Тяга резины к поясу сидя", "Seated band row", setOf(LATS, TERES_MAJOR), equipmentType = BAND, reps = 12..20),
     DefaultExercise("Супермен (лёжа на животе)", "Superman hold", setOf(LOWER_BACK, GLUTES), useBodyWeight = true, trackWeight = false, reps = 12..20),
     DefaultExercise("Наклоны с резиной (гуд-морнинг)", "Band good morning", setOf(LOWER_BACK, HAMSTRINGS), equipmentType = BAND, reps = 12..20),
@@ -128,14 +128,14 @@ val EXERCISE_PACK_2 = listOf(
     DefaultExercise("Сгибания рук с гантелями", "Dumbbell biceps curl", setOf(BICEPS, BRACHIALIS), equipmentType = DB, reps = 8..12),
     DefaultExercise("Концентрированные сгибания", "Concentration curl", setOf(BICEPS, BRACHIALIS), equipmentType = DB, reps = 10..15),
     DefaultExercise("Сгибания рук с резиной", "Band biceps curl", setOf(BICEPS, BRACHIALIS), equipmentType = BAND, reps = 12..20),
-    DefaultExercise("Французский жим с гантелью лёжа", "Lying dumbbell triceps extension", setOf(TRICEPS), equipmentType = DB, reps = 10..15, support = EquipmentType.BENCH),
-    DefaultExercise("Разгибание руки с гантелью в наклоне", "Dumbbell triceps kickback", setOf(TRICEPS), equipmentType = DB, reps = 12..15, support = EquipmentType.BENCH),
-    DefaultExercise("Обратные отжимания от скамьи", "Bench dips", setOf(TRICEPS), useBodyWeight = true, equipmentType = VEST, reps = 10..20, support = EquipmentType.BENCH),
+    DefaultExercise("Французский жим с гантелью лёжа", "Lying dumbbell triceps extension", setOf(TRICEPS), equipmentType = DB, reps = 10..15, supports = setOf(EquipmentType.BENCH)),
+    DefaultExercise("Разгибание руки с гантелью в наклоне", "Dumbbell triceps kickback", setOf(TRICEPS), equipmentType = DB, reps = 12..15, supports = setOf(EquipmentType.BENCH)),
+    DefaultExercise("Обратные отжимания от скамьи", "Bench dips", setOf(TRICEPS), useBodyWeight = true, equipmentType = VEST, reps = 10..20, supports = setOf(EquipmentType.BENCH)),
     DefaultExercise("Сгибания запястий с гантелями", "Dumbbell wrist curl", setOf(FOREARMS), equipmentType = DB, reps = 15..25),
     DefaultExercise("Сгибания рук обратным хватом", "Reverse-grip dumbbell curl", setOf(BRACHIORADIALIS, BRACHIALIS, FOREARMS), equipmentType = DB, reps = 10..15),
-    DefaultExercise("Вис на перекладине", "Dead hang", setOf(FOREARMS), trackReps = false, trackWeight = false, trackTime = true, useBodyWeight = true, support = EquipmentType.PULL_UP_BAR),
+    DefaultExercise("Вис на перекладине", "Dead hang", setOf(FOREARMS), trackReps = false, trackWeight = false, trackTime = true, useBodyWeight = true, supports = setOf(EquipmentType.PULL_UP_BAR)),
     // Пресс
-    DefaultExercise("Подъёмы ног в висе", "Hanging leg raise", setOf(ABS), useBodyWeight = true, trackWeight = false, reps = 8..15, support = EquipmentType.PULL_UP_BAR),
+    DefaultExercise("Подъёмы ног в висе", "Hanging leg raise", setOf(ABS), useBodyWeight = true, trackWeight = false, reps = 8..15, supports = setOf(EquipmentType.PULL_UP_BAR)),
     DefaultExercise("Скручивания с гантелью", "Weighted crunch", setOf(ABS), equipmentType = DB, reps = 15..25),
     DefaultExercise("Скручивания с резиной на коленях", "Kneeling band crunch", setOf(ABS), equipmentType = BAND, reps = 12..20),
     DefaultExercise("Боковая планка", "Side plank", setOf(OBLIQUES), trackReps = false, trackWeight = false, trackTime = true, useBodyWeight = true),
@@ -145,8 +145,8 @@ val EXERCISE_PACK_2 = listOf(
     DefaultExercise("Гоблет-присед с гантелью", "Dumbbell goblet squat", setOf(QUADS, GLUTES), equipmentType = DB, reps = 10..15),
     DefaultExercise("Выпады с гантелями", "Dumbbell lunges", setOf(QUADS, GLUTES), equipmentType = DB, reps = 8..12),
     DefaultExercise("Приседания в жилете", "Weighted vest squats", setOf(QUADS, GLUTES), useBodyWeight = true, equipmentType = VEST, reps = 15..30),
-    DefaultExercise("Болгарские выпады с гантелями", "Dumbbell Bulgarian split squat", setOf(GLUTES, QUADS), equipmentType = DB, reps = 8..12, support = EquipmentType.BENCH),
-    DefaultExercise("Ягодичный мост с упором в скамью", "Dumbbell hip thrust", setOf(GLUTES, HAMSTRINGS), equipmentType = DB, reps = 10..15, support = EquipmentType.BENCH),
+    DefaultExercise("Болгарские выпады с гантелями", "Dumbbell Bulgarian split squat", setOf(GLUTES, QUADS), equipmentType = DB, reps = 8..12, supports = setOf(EquipmentType.BENCH)),
+    DefaultExercise("Ягодичный мост с упором в скамью", "Dumbbell hip thrust", setOf(GLUTES, HAMSTRINGS), equipmentType = DB, reps = 10..15, supports = setOf(EquipmentType.BENCH)),
     DefaultExercise("Отведение ноги назад с резиной", "Band glute kickback", setOf(GLUTES), equipmentType = BAND, reps = 15..25),
     DefaultExercise("Становая тяга на одной ноге с гантелью", "Single-leg dumbbell deadlift", setOf(HAMSTRINGS, GLUTES), equipmentType = DB, reps = 8..12),
     DefaultExercise("Сгибание ног с резиной лёжа", "Lying band leg curl", setOf(HAMSTRINGS), equipmentType = BAND, reps = 12..20),
@@ -165,22 +165,27 @@ val EXERCISE_PACK_2 = listOf(
  */
 val EXERCISE_PACK_4 = listOf(
     // Турник
-    DefaultExercise("Подтягивания нейтральным хватом", "Neutral-grip pull-ups", setOf(LATS, BRACHIALIS, BICEPS), useBodyWeight = true, reps = 5..10, support = EquipmentType.PULL_UP_BAR),
+    DefaultExercise("Подтягивания нейтральным хватом", "Neutral-grip pull-ups", setOf(LATS, BRACHIALIS, BICEPS), useBodyWeight = true, reps = 5..10, supports = setOf(EquipmentType.PULL_UP_BAR)),
     DefaultExercise("Австралийские подтягивания", "Inverted row", setOf(LATS, REAR_DELTS, BICEPS), useBodyWeight = true, reps = 8..15),
-    DefaultExercise("Негативные подтягивания", "Negative pull-ups", setOf(LATS, BICEPS, TERES_MAJOR), useBodyWeight = true, reps = 3..6, support = EquipmentType.PULL_UP_BAR),
-    DefaultExercise("Лопаточные подтягивания", "Scapular pull-ups", setOf(LATS, TRAPS, TERES_MAJOR), useBodyWeight = true, trackWeight = false, reps = 8..15, support = EquipmentType.PULL_UP_BAR),
-    DefaultExercise("Подъём коленей в висе", "Hanging knee raise", setOf(ABS), useBodyWeight = true, trackWeight = false, reps = 10..20, support = EquipmentType.PULL_UP_BAR),
-    DefaultExercise("Подъём ног к перекладине", "Toes to bar", setOf(ABS, SERRATUS), useBodyWeight = true, trackWeight = false, reps = 5..12, support = EquipmentType.PULL_UP_BAR),
-    DefaultExercise("Косые подъёмы коленей в висе", "Hanging oblique knee raise", setOf(OBLIQUES, ABS), useBodyWeight = true, trackWeight = false, reps = 8..15, support = EquipmentType.PULL_UP_BAR),
-    DefaultExercise("Пресс на перекладине с подъемом ног", "Hanging L-sit", setOf(ABS, FOREARMS, QUADS), trackReps = false, trackWeight = false, trackTime = true, useBodyWeight = true, support = EquipmentType.PULL_UP_BAR),
+    DefaultExercise("Негативные подтягивания", "Negative pull-ups", setOf(LATS, BICEPS, TERES_MAJOR), useBodyWeight = true, reps = 3..6, supports = setOf(EquipmentType.PULL_UP_BAR)),
+    DefaultExercise("Лопаточные подтягивания", "Scapular pull-ups", setOf(LATS, TRAPS, TERES_MAJOR), useBodyWeight = true, trackWeight = false, reps = 8..15, supports = setOf(EquipmentType.PULL_UP_BAR)),
+    DefaultExercise("Подъём коленей в висе", "Hanging knee raise", setOf(ABS), useBodyWeight = true, trackWeight = false, reps = 10..20, supports = setOf(EquipmentType.PULL_UP_BAR)),
+    DefaultExercise("Подъём ног к перекладине", "Toes to bar", setOf(ABS, SERRATUS), useBodyWeight = true, trackWeight = false, reps = 5..12, supports = setOf(EquipmentType.PULL_UP_BAR)),
+    DefaultExercise("Косые подъёмы коленей в висе", "Hanging oblique knee raise", setOf(OBLIQUES, ABS), useBodyWeight = true, trackWeight = false, reps = 8..15, supports = setOf(EquipmentType.PULL_UP_BAR)),
+    DefaultExercise("Пресс на перекладине с подъемом ног", "Hanging L-sit", setOf(ABS, FOREARMS, QUADS), trackReps = false, trackWeight = false, trackTime = true, useBodyWeight = true, supports = setOf(EquipmentType.PULL_UP_BAR)),
     // Из упражнений автора
     DefaultExercise("Кубинское вращение", "Cuban rotation", setOf(INFRASPINATUS, REAR_DELTS), equipmentType = DB, reps = 10..15),
-    DefaultExercise("Бицепс на скамье Скотта", "Dumbbell preacher curl", setOf(BICEPS, BRACHIALIS), equipmentType = DB, reps = 8..12, support = EquipmentType.BENCH),
+    DefaultExercise(
+        "Бицепс на скамье Скотта", "Dumbbell preacher curl", setOf(BICEPS, BRACHIALIS),
+        equipmentType = DB, reps = 8..12,
+        aliases = listOf("Сгибание руки с гантелью на скамье Скотта", "Сгибания Скотта с гантелями", "Scott dumbbell curl"),
+        supports = setOf(EquipmentType.PREACHER_BENCH, EquipmentType.BENCH),
+    ),
     // Брахиалис и плечелучевая
     DefaultExercise("Молотки поперёк корпуса", "Cross-body hammer curl", setOf(BRACHIALIS, BRACHIORADIALIS, BICEPS), equipmentType = DB, reps = 8..12),
     DefaultExercise("Молотки с резиной", "Band hammer curl", setOf(BRACHIALIS, BRACHIORADIALIS, BICEPS), equipmentType = BAND, reps = 12..20),
     // Передняя зубчатая
-    DefaultExercise("Пуловер с гантелью лёжа", "Dumbbell pullover", setOf(LATS, SERRATUS, CHEST), equipmentType = DB, reps = 10..15, support = EquipmentType.BENCH),
+    DefaultExercise("Пуловер с гантелью лёжа", "Dumbbell pullover", setOf(LATS, SERRATUS, CHEST), equipmentType = DB, reps = 10..15, supports = setOf(EquipmentType.BENCH)),
     DefaultExercise("Отжимания с протракцией лопаток", "Scapular push-ups", setOf(SERRATUS), useBodyWeight = true, trackWeight = false, reps = 10..20),
     DefaultExercise("Удары с резиной вперёд", "Band serratus punch", setOf(SERRATUS, FRONT_DELTS), equipmentType = BAND, reps = 12..20),
     // Подостная (ротаторы)
@@ -278,7 +283,7 @@ val MUSCLES_BY_NAME: Map<String, Set<Muscle>> =
     DEFAULT_EXERCISES.flatMap { listOf(it.nameRu to it.muscles, it.nameEn to it.muscles) }.toMap() +
         mapOf("Резинка на трицепс из за спины" to setOf(TRICEPS))
 
-internal val DEFAULT_ALL by lazy { DEFAULT_EXERCISES + EXERCISE_PACK_2 + EXERCISE_PACK_4 + EXERCISE_PACK_5 + EXERCISE_PACK_6 }
+internal val DEFAULT_ALL by lazy { DEFAULT_EXERCISES + EXERCISE_PACK_2 + EXERCISE_PACK_4 + EXERCISE_PACK_5 + EXERCISE_PACK_6 + EXERCISE_PACK_7 }
 
 private val separators = Regex("""[^\p{L}\p{N}]+""")
 

@@ -11,7 +11,7 @@ internal val GYM_ITEMS = listOf(
     GymItem(BARBELL), GymItem(PLATE), GymItem(DUMBBELL), GymItem(KETTLEBELL, 16.0),
     GymItem(SANDBAG, 5.0), GymItem(SANDBAG, 10.0), GymItem(SANDBAG, 20.0),
     GymItem(HIGH_PULLEY), GymItem(ROPE), GymItem(STRAIGHT_HANDLE), GymItem(CURVED_HANDLE),
-    GymItem(PULL_UP_BAR), GymItem(DIP_BARS), GymItem(AB_STATION), GymItem(BENCH),
+    GymItem(PULL_UP_BAR), GymItem(DIP_BARS), GymItem(AB_STATION), GymItem(BENCH), GymItem(PREACHER_BENCH),
 )
 
 internal fun missingGymItems(existing: List<EquipmentEntity>): List<GymItem> =
@@ -28,7 +28,7 @@ internal fun ExerciseEntity.gymTools(): Set<EquipmentType> {
     val definition = gymDefinition()
     return buildSet {
         EquipmentType.of(equipmentType)?.let { add(it) }
-        definition?.support?.let { add(it) }
+        addAll(definition?.supports.orEmpty())
         if (definition != null && definition.handles.isNotEmpty()) {
             add(HIGH_PULLEY)
             addAll(definition.handles)
@@ -39,11 +39,12 @@ internal fun ExerciseEntity.gymTools(): Set<EquipmentType> {
 internal fun ExerciseEntity.inGym(available: Set<EquipmentType>): Boolean {
     val primary = EquipmentType.of(equipmentType)
     val definition = gymDefinition()
-    if (definition?.support != null && definition.support !in available) return false
+    val supports = definition?.supports.orEmpty()
+    if (supports.isNotEmpty() && supports.none { it in available }) return false
     return when {
         primary == CABLE -> HIGH_PULLEY in available && definition?.handles?.any { it in available } == true
         primary?.isHandle == true -> primary in available && HIGH_PULLEY in available
-        primary == null -> definition?.support != null
+        primary == null -> supports.isNotEmpty()
         else -> primary in available
     }
 }
@@ -62,6 +63,7 @@ private val gymKeywords = mapOf(
     HIGH_PULLEY to "верхний блок|верхнего блока|на верхнем блоке|high pulley",
     AB_STATION to "упор для пресса|подушка для пресса|стойка для пресса|пресс на брусьях|captain's chair",
     BENCH to "скамья|регулируемая скамья|скамейка|bench",
+    PREACHER_BENCH to "скамья Скотта|скамейка Скотта|парта Скотта|скамья Скота|preacher bench|Scott bench|preacher curl",
     PULL_UP_BAR to "турник|pull up bar",
     DIP_BARS to "брусья|parallel bars",
     PLATE to "блин|блины|диск|weight plate",

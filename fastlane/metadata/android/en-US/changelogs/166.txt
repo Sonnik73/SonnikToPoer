@@ -1,0 +1,3 @@
+• Open My gym in Inventory to add a preacher bench. If you already have the full 1.65 preset, only the new bench will appear
+• Added preacher hammer curls and barbell preacher curls. Search for “preacher bench” to see both alongside the dumbbell preacher curl
+• Your dumbbell preacher curl keeps its history and place in templates. It still works with an adjustable bench

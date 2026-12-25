@@ -337,7 +337,7 @@ val TECHNIQUE: Map<String, Pair<String, String>> = mapOf(
         "• Сядьте у наклонной спинки или скамьи Скотта, задняя сторона плеча плотно прижата к опоре, гантель в руке.\n• Сгибайте руку, не отрывая плечо и локоть от опоры, до полного сокращения бицепса.\n• Опускайте медленно почти до прямой руки, не бросая вес вниз и не разгибая локоть рывком.",
         "• Sit at a preacher bench or an inclined backrest, back of the upper arm pressed into the pad, dumbbell in hand.\n• Curl without lifting the upper arm or elbow off the pad until the biceps is fully contracted.\n• Lower slowly to an almost straight arm without dropping the weight or snapping the elbow.",
     ),
-) + GYM_TECHNIQUE + LOCAL_GYM_TECHNIQUE
+) + GYM_TECHNIQUE + LOCAL_GYM_TECHNIQUE + PREACHER_TECHNIQUE
 
 /** Старые варианты названий упражнений → русское название в [TECHNIQUE]. */
 val TECHNIQUE_ALIASES: Map<String, String> = mapOf(

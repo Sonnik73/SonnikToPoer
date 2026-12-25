@@ -211,3 +211,23 @@ private val localGym = listOf(
 
 val EXERCISE_PACK_6 = localGym.map { it.exercise }
 internal val LOCAL_GYM_TECHNIQUE = localGym.associate { it.exercise.nameRu to it.technique }
+
+private val preacherBench = listOf(
+    GymExercise(
+        DUMBBELL, "Молотки на скамье Скотта", "Preacher hammer curl", setOf(BRACHIALIS, BRACHIORADIALIS, BICEPS), 10..12,
+        "• Отрегулируйте сиденье. Прижмите заднюю поверхность плеча к подушке и держите гантель большим пальцем вверх.\n• Согните руку, сохраняя нейтральный хват и не отрывая плечо от подушки.\n• Медленно опустите гантель без рывка в локте. Выполните столько же повторов другой рукой.",
+        "• Adjust the seat. Rest the back of your upper arm on the pad and hold a dumbbell with your thumb up.\n• Curl the weight with a neutral grip, keeping your upper arm on the pad.\n• Lower slowly without snapping the elbow straight. Repeat on the other side.",
+        "Молотковые сгибания на скамье Скотта", "Молот Скотта", "Hammer preacher curl", "Scott hammer curl",
+        support = PREACHER_BENCH,
+    ),
+    GymExercise(
+        BARBELL, "Сгибание рук со штангой на скамье Скотта", "Barbell preacher curl", setOf(BICEPS, BRACHIALIS), 8..12,
+        "• Настройте сиденье и стойки. Возьмите штангу хватом снизу на удобной ширине, прижмите плечи к подушке.\n• Согните руки без раскачки, удерживая запястья на одной линии с предплечьями.\n• Плавно опустите гриф без рывка и переразгибания локтей. После подхода верните штангу на стойки.",
+        "• Adjust the seat and rack. Take a comfortable underhand grip and rest both upper arms on the pad.\n• Curl without rocking, keeping your wrists in line with your forearms.\n• Lower under control without forcing your elbows straight. Return the bar to the rack after the set.",
+        "Бицепс со штангой на скамье Скотта", "Подъём штанги на скамье Скотта", "Scott barbell curl",
+        support = PREACHER_BENCH,
+    ),
+)
+
+val EXERCISE_PACK_7 = preacherBench.map { it.exercise }
+internal val PREACHER_TECHNIQUE = preacherBench.associate { it.exercise.nameRu to it.technique }
