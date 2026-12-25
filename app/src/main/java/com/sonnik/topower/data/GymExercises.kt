@@ -4,7 +4,7 @@ import com.sonnik.topower.data.EquipmentType.*
 import com.sonnik.topower.domain.Muscle
 import com.sonnik.topower.domain.Muscle.*
 
-private class GymExercise(
+internal class GymExercise(
     type: EquipmentType,
     ru: String,
     en: String,
@@ -13,10 +13,13 @@ private class GymExercise(
     techniqueRu: String,
     techniqueEn: String,
     vararg aliases: String,
+    support: EquipmentType? = null,
+    handles: Set<EquipmentType> = emptySet(),
 ) {
     val exercise = DefaultExercise(
-        ru, en, muscles, useBodyWeight = type == ASSISTED,
+        ru, en, muscles, useBodyWeight = type == ASSISTED || type.isBodySupport,
         equipmentType = type, reps = reps, aliases = aliases.toList(),
+        support = support, handles = handles,
     )
     val technique = techniqueRu to techniqueEn
 }
@@ -219,6 +222,7 @@ private val gym = listOf(
         "• Зафиксируйте бёдра под валиком, возьмите гриф чуть шире плеч.\n• Ведите локти вниз, подтягивая гриф к верхней части груди.\n• Плавно выпрямите руки без раскачки и тяги за голову.",
         "• Secure your thighs under the pad and grip the bar just outside shoulder width.\n• Drive the elbows down to bring the bar toward the upper chest.\n• Extend the arms slowly, keeping the bar in front and the torso steady.",
         "Вертикальная тяга", "Тяга верхнего блока широким хватом", "Lat pull down", "Верхняя тяга",
+        handles = setOf(STRAIGHT_HANDLE, CURVED_HANDLE),
     ),
     GymExercise(
         CABLE, "Тяга верхнего блока узким хватом", "Close-grip lat pulldown", setOf(LATS, BRACHIALIS, BICEPS), 8..12,
@@ -237,12 +241,14 @@ private val gym = listOf(
         "• Возьмите верхнюю рукоять, отступите и слегка наклоните корпус.\n• Опишите руками дугу к бёдрам, сохраняя небольшой сгиб в локтях.\n• Плавно поднимите руки, удерживая поясницу неподвижной.",
         "• Grip the high bar, step back and lean forward slightly.\n• Sweep your arms toward your thighs with a small, fixed elbow bend.\n• Raise the arms slowly while keeping your lower back still.",
         "Тяга прямыми руками", "Пуловер в кроссовере", "Cable pullover",
+        handles = setOf(STRAIGHT_HANDLE, CURVED_HANDLE),
     ),
     GymExercise(
         CABLE, "Тяга каната к лицу", "Cable face pull", setOf(REAR_DELTS, TRAPS, INFRASPINATUS), 12..20,
         "• Закрепите канат на уровне лица и отступите до натяжения троса.\n• Потяните концы каната к вискам, разводя локти в стороны.\n• Вернитесь медленно, не поднимая плечи к ушам.",
         "• Set the rope at face height and step back until the cable is taut.\n• Pull the ends toward your temples, spreading the elbows out.\n• Extend slowly without shrugging.",
         "Фейс пул", "Тяга блока к лицу", "Facepull",
+        handles = setOf(ROPE),
     ),
     GymExercise(
         CABLE, "Сведение рук в кроссовере", "Cable crossover", setOf(CHEST), 10..15,
@@ -273,24 +279,28 @@ private val gym = listOf(
         "• Встаньте перед верхним блоком, возьмите канат и прижмите локти к бокам.\n• Разогните руки вниз, слегка разводя концы каната.\n• Плавно согните локти, не помогая себе наклоном корпуса.",
         "• Face the high pulley, hold the rope and bring elbows to your sides.\n• Straighten the arms downward, separating the rope ends slightly.\n• Bend your elbows slowly, keeping the torso still.",
         "Трицепс на блоке", "Разгибания рук с канатом", "Трицепс в кроссовере", "Triceps pressdown",
+        handles = setOf(ROPE),
     ),
     GymExercise(
         CABLE, "Разгибание рук из-за головы в кроссовере", "Overhead cable triceps extension", setOf(TRICEPS), 10..15,
         "• Встаньте спиной к блоку в устойчивую стойку, удерживайте канат за головой.\n• Выпрямите руки, сохраняя плечи рядом с головой.\n• Медленно согните локти, не прогибая поясницу.",
         "• Stand facing away from the pulley in a stable stance with the rope behind your head.\n• Extend your elbows with the upper arms beside your head.\n• Bend them slowly without arching the lower back.",
         "Французский жим на блоке", "Трицепс из-за головы",
+        handles = setOf(ROPE),
     ),
     GymExercise(
         CABLE, "Скручивания на верхнем блоке", "Kneeling cable crunch", setOf(ABS), 12..20,
         "• Встаньте на колени перед верхним блоком, концы каната держите у висков.\n• Скрутите корпус, приближая рёбра к тазу на выдохе.\n• Вернитесь плавно, не тяните за шею и не садитесь на пятки.",
         "• Kneel facing the high pulley with the rope ends beside your temples.\n• Exhale and curl your ribs toward your pelvis.\n• Uncurl slowly without pulling on your neck or sitting back on your heels.",
         "Молитва", "Пресс в кроссовере", "Cable crunch",
+        handles = setOf(ROPE),
     ),
     GymExercise(
         CABLE, "Дровосек в кроссовере", "Cable woodchop", setOf(OBLIQUES, ABS), 10..15,
         "• Встаньте боком к верхнему блоку и возьмите рукоять двумя руками.\n• Проведите её по диагонали к дальнему бедру, разворачивая корпус и стопы вместе.\n• Вернитесь под контролем и повторите с другой стороны.",
         "• Stand sideways to a high pulley and grip the handle with both hands.\n• Pull diagonally toward the opposite hip, letting the feet pivot with your torso.\n• Return under control and repeat on the other side.",
         "Диагональная тяга на блоке", "Wood chop",
+        handles = setOf(ROPE),
     ),
     GymExercise(
         CABLE, "Отведение ноги назад в кроссовере", "Cable glute kickback", setOf(GLUTES), 12..20,
@@ -339,12 +349,14 @@ private val gym = listOf(
         "• Настройте страховочные упоры или попросите подстраховать. Лягте, сведите лопатки и упритесь стопами в пол.\n• Плавно опустите гриф к груди, удерживая кисти над локтями.\n• Выжмите штангу вверх без отскока от груди и после подхода верните на стойки.",
         "• Set the safeties or use a spotter. Lie down, draw your shoulder blades together and plant your feet.\n• Lower the bar steadily toward your chest with wrists above elbows.\n• Press up without bouncing the bar. Rack it after the set.",
         "Жим лёжа со штангой", "Жим лежа", "Flat bench press",
+        support = BENCH,
     ),
     GymExercise(
         BARBELL, "Жим штанги на наклонной скамье", "Incline barbell bench press", setOf(CHEST, FRONT_DELTS, TRICEPS), 8..12,
         "• Приподнимите спинку скамьи на 15–30 градусов. Настройте упоры или попросите подстраховать.\n• Сведите лопатки и опустите гриф к верхней части груди.\n• Выжмите штангу вверх, удерживая таз и плечи на скамье.",
         "• Set the bench to a 15–30 degree incline. Set the safeties or use a spotter.\n• Retract your shoulder blades and lower the bar toward your upper chest.\n• Press up, keeping hips and shoulders on the bench.",
         "Жим штанги под углом", "Наклонный жим штанги", "Incline bench press",
+        support = BENCH,
     ),
     GymExercise(
         BARBELL, "Приседания со штангой", "Barbell back squat", setOf(QUADS, GLUTES, ADDUCTORS, LOWER_BACK), 6..10,

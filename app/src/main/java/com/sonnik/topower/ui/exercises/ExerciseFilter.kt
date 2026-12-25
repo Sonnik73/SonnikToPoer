@@ -3,6 +3,9 @@ package com.sonnik.topower.ui.exercises
 import com.sonnik.topower.data.EquipmentType
 import com.sonnik.topower.data.ExerciseEntity
 import com.sonnik.topower.data.exerciseKey
+import com.sonnik.topower.data.gymTools
+import com.sonnik.topower.data.inGym
+import com.sonnik.topower.data.matchesGymTool
 import com.sonnik.topower.data.standardExercise
 import com.sonnik.topower.domain.Muscle
 
@@ -16,21 +19,33 @@ enum class BodyArea(val muscles: Set<Muscle>) {
     LEGS(setOf(Muscle.QUADS, Muscle.HAMSTRINGS, Muscle.GLUTES, Muscle.ADDUCTORS, Muscle.CALVES, Muscle.TIBIALIS)),
 }
 
-/** Фильтр по инвентарю: тип снаряда или «собственный вес» ([type] == null). */
-data class ToolFilter(val type: EquipmentType?) {
-    fun matches(e: ExerciseEntity): Boolean =
-        if (type == null) e.useBodyWeight else EquipmentType.of(e.equipmentType) == type
+/** Выбор одного снаряда, всех доступных в зале упражнений или собственного веса. */
+data class ToolFilter(val type: EquipmentType?, val inventory: Set<EquipmentType>? = null) {
+    val key: String get() = if (inventory != null) "MY_GYM" else type?.name ?: "BODYWEIGHT"
+
+    fun matches(e: ExerciseEntity): Boolean = when {
+        inventory != null -> e.inGym(inventory)
+        type == null -> e.useBodyWeight
+        else -> type in e.gymTools()
+    }
 
     companion object {
         val BODYWEIGHT = ToolFilter(null)
 
-        /** Варианты для списка: собственный вес и типы инвентаря, которые встречаются в упражнениях. */
-        fun available(exercises: List<ExerciseEntity>): List<ToolFilter> {
-            val types = exercises.mapNotNull { EquipmentType.of(it.equipmentType) }.toSet()
-            val (inventory, gym) = EquipmentType.entries.filter { it in types }.partition { it.usesInventory }
-            return gym.map(::ToolFilter) +
-                listOfNotNull(BODYWEIGHT.takeIf { exercises.any { it.useBodyWeight } }) +
-                inventory.map(::ToolFilter)
+        fun available(
+            exercises: List<ExerciseEntity>,
+            inventory: Set<EquipmentType> = emptySet(),
+        ): List<ToolFilter> {
+            val types = exercises.flatMapTo(mutableSetOf()) { it.gymTools() }
+            val (items, machines) = EquipmentType.entries.filter { it in types }.partition { it.usesInventory }
+            val (owned, other) = items.partition { it in inventory }
+            return buildList {
+                if (inventory.isNotEmpty() && exercises.any { it.inGym(inventory) }) add(ToolFilter(null, inventory))
+                addAll(machines.map { ToolFilter(it) })
+                addAll(owned.map { ToolFilter(it) })
+                if (exercises.any { it.useBodyWeight }) add(BODYWEIGHT)
+                addAll(other.map { ToolFilter(it) })
+            }
         }
     }
 }
@@ -57,7 +72,7 @@ fun filterExercises(
         if (area == null && q.isEmpty()) return@filter true
         val muscles = Muscle.parse(e.muscles)
         (area == null || muscles.any { it in area.muscles }) &&
-            (e.matchesName(q) || q in exerciseKey(e.category) || muscles.any { q in exerciseKey(muscleName(it)) })
+            (e.matchesName(q) || e.matchesGymTool(q) || q in exerciseKey(e.category) || muscles.any { q in exerciseKey(muscleName(it)) })
     }
     // Точное совпадение (включая «leg press») должно идти перед вариантами движения.
     val match = standardExercise(query) ?: return results

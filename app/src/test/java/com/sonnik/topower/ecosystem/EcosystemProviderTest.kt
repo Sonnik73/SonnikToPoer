@@ -1,5 +1,6 @@
 package com.sonnik.topower.ecosystem
 
+import android.app.Application
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PermissionInfo
@@ -236,11 +237,13 @@ class EcosystemProviderTest {
         assertEquals(setOf("NEVER"), rows(EcosystemContract.Recovery.URI).map { it["state"] }.toSet())
     }
 
+    // Только тестовая база: начальное заполнение справочника в SonnikApp тоже уведомляет провайдер.
     @Test
+    @Config(application = Application::class)
     fun changesNotifySubscribers() {
         val calls = AtomicInteger()
         repo.observeTrainingChanges { calls.incrementAndGet() }
-        runBlocking { db.dao().upsertWorkout(WorkoutEntity()) }
+        runBlocking { db.dao().upsertWorkout(WorkoutEntity(startedAt = 900L, updatedAt = 1000L)) }
         val deadline = System.currentTimeMillis() + 5_000
         while (calls.get() == 0 && System.currentTimeMillis() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
@@ -248,12 +251,12 @@ class EcosystemProviderTest {
         }
         assertTrue("observer was not called", calls.get() > 0)
 
-        // Своя база приложения тоже может отметить изменение в этот момент — тогда отметка будет текущим временем.
-        val started = System.currentTimeMillis()
+        // Провайдер возвращает более позднее из времени записи и отметки уведомления.
+        EcosystemChanges.onDataChanged(context, now = 950L)
+        assertEquals(1000L, rows(EcosystemContract.Info.URI).single()["last_changed_at"])
         EcosystemChanges.onDataChanged(context, now = 1234L)
-        val stamp = EcosystemChanges.lastChangedAt(context)
-        assertTrue("last_changed_at = $stamp", stamp == 1234L || stamp >= started)
-        assertTrue(rows(EcosystemContract.Info.URI).single()["last_changed_at"] as Long >= 1234L)
+        assertEquals(1234L, EcosystemChanges.lastChangedAt(context))
+        assertEquals(1234L, rows(EcosystemContract.Info.URI).single()["last_changed_at"])
         val notified = shadowOf(context.contentResolver).notifiedUris.map { it.uri.toString() }
         assertTrue(notified.toString(), EcosystemContract.BASE_URI in notified)
     }

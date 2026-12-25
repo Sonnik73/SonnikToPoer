@@ -127,7 +127,7 @@ fun ExercisesScreen(openStats: (String) -> Unit) {
                     .fillMaxSize()
                     .padding(padding),
             ) {
-                val tools = ToolFilter.available(all)
+                val tools = availableTools(all)
                 val tool = tools.firstOrNull { it.key == toolKey }
                 val list = filterExercises(all, query, area, tool) { muscleNamesMap.getValue(it) }
                 ExerciseFilters(
@@ -189,7 +189,15 @@ fun ExercisesScreen(openStats: (String) -> Unit) {
     }
 }
 
-internal val ToolFilter.key: String get() = type?.name ?: "BODYWEIGHT"
+@Composable
+internal fun availableTools(exercises: List<ExerciseEntity>): List<ToolFilter> {
+    val repo = LocalRepository.current
+    val inventory by remember(repo) { repo.dao.observeEquipment(includeArchived = false) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    return remember(exercises, inventory) {
+        ToolFilter.available(exercises, inventory.map { it.equipmentType }.toSet())
+    }
+}
 
 @Composable
 private fun areaLabel(area: BodyArea): String = stringResource(
@@ -218,7 +226,13 @@ internal fun ToolChips(
             FilterChip(
                 selected = tool == t,
                 onClick = { onTool(t) },
-                label = { Text(t.type?.let { equipmentTypeLabel(it, plural = true) } ?: stringResource(R.string.body_weight_tag)) },
+                label = {
+                    Text(when {
+                        t.inventory != null -> stringResource(R.string.my_gym)
+                        t.type != null -> equipmentTypeLabel(t.type, plural = true)
+                        else -> stringResource(R.string.body_weight_tag)
+                    })
+                },
             )
         }
     }

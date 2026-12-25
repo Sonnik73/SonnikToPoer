@@ -127,6 +127,7 @@ fun SetDialog(
 ) {
     val equipmentType = EquipmentType.of(exercise.equipmentType)
     val isBand = equipmentType?.isBand == true
+    val attachments = equipmentType == EquipmentType.CABLE && equipment.any { it.equipmentType.isHandle }
     val byId = equipment.associateBy { it.id }
     val showWeight = exercise.trackWeight || exercise.useBodyWeight || equipmentType != null
     // Минус — помощь в упражнениях с весом тела; и в старых подходах, где он уже записан.
@@ -148,7 +149,11 @@ fun SetDialog(
     var distance by rememberSaveable { mutableStateOf(prefill?.distanceKm?.let(::formatNumber).orEmpty()) }
     var warmup by rememberSaveable { mutableStateOf(if (isNew) false else prefill?.isWarmup ?: false) }
     var selected by rememberSaveable {
-        mutableStateOf(listOfNotNull(prefill?.equipmentId, prefill?.equipment2Id).filter { it in byId })
+        val previous = listOfNotNull(prefill?.equipmentId, prefill?.equipment2Id).filter { it in byId }
+        mutableStateOf(previous.ifEmpty {
+            val only = equipment.singleOrNull()
+            if (isNew && !isBand && only != null && only.weight == null) listOf(only.id) else emptyList()
+        })
     }
     var pair by rememberSaveable { mutableStateOf(prefill?.pair ?: false) }
     var showError by rememberSaveable { mutableStateOf(false) }
@@ -188,8 +193,8 @@ fun SetDialog(
         val min = parseInt(minutes)
         val sec = parseInt(seconds)
         val duration = if (min == null && sec == null) null else (min ?: 0) * 60 + (sec ?: 0)
-        // Обычный снаряд остаётся привязанным, только если вес не меняли вручную.
-        val single = selected.firstOrNull()?.let { byId[it] }?.takeIf { !isBand && it.weight == manualWeight }
+        // У насадок и снарядов без указанного веса нагрузка вводится отдельно.
+        val single = selected.firstOrNull()?.let { byId[it] }?.takeIf { !isBand && (it.weight == null || it.weight == manualWeight) }
         return SetValues(
             reps = if (exercise.trackReps) parseInt(reps) else null,
             weight = when {
@@ -222,10 +227,13 @@ fun SetDialog(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (equipmentType?.usesInventory == true) {
-                    if (equipment.isEmpty()) {
+                if (equipmentType != null && (equipmentType.usesInventory || attachments)) {
+                    if (attachments) {
+                        Text(stringResource(R.string.gym_attachment), style = MaterialTheme.typography.labelLarge)
+                    }
+                    if (equipment.isEmpty() && !equipmentType.hasNoLoad && !equipmentType.allowsManualWeight) {
                         Text(
-                            stringResource(if (equipmentType == EquipmentType.BARBELL) R.string.barbell_total else R.string.no_equipment_of_type),
+                            stringResource(R.string.no_equipment_of_type),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -291,6 +299,7 @@ fun SetDialog(
                             exercise.useBodyWeight && bodyWeight != null ->
                                 stringResource(R.string.working_weight, formatNumber(bodyWeight + extra))
                             exercise.useBodyWeight -> stringResource(R.string.extra_weight_hint)
+                            equipmentType == EquipmentType.BARBELL -> stringResource(R.string.barbell_total)
                             else -> null
                         },
                     )

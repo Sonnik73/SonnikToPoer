@@ -1,12 +1,8 @@
-@file:OptIn(ExperimentalLayoutApi::class)
-
 package com.sonnik.topower.ui.exercises
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +19,6 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +55,7 @@ import com.sonnik.topower.ui.muscles.MusclePicker
 import com.sonnik.topower.ui.LocalAppSettings
 import com.sonnik.topower.ui.common.NumberField
 import com.sonnik.topower.data.ExerciseEntity
-import com.sonnik.topower.ui.inventory.equipmentTypeLabel
+import com.sonnik.topower.ui.inventory.EquipmentPicker
 import com.sonnik.topower.ui.LocalRepository
 
 @Composable
@@ -182,24 +177,10 @@ fun ExerciseEditDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text(stringResource(R.string.exercise_equipment), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = equipmentType == null,
-                        onClick = { equipmentType = null },
-                        label = { Text(stringResource(R.string.equipment_none)) },
-                    )
-                    EquipmentType.entries.forEach { t ->
-                        FilterChip(
-                            selected = equipmentType == t,
-                            onClick = {
-                                equipmentType = t
-                                // Снаряд задаёт нагрузку, поэтому вес в подходе нужен.
-                                weight = true
-                            },
-                            label = { Text(equipmentTypeLabel(t)) },
-                        )
-                    }
+                EquipmentPicker(equipmentType, inventoryOnly = false) { selected ->
+                    equipmentType = selected
+                    if (selected?.isBodySupport == true) bodyWeight = true
+                    if (selected != null) weight = true
                 }
                 if (equipmentType == EquipmentType.BAND && bodyWeight) {
                     CheckRow(bandAssist, stringResource(R.string.band_assist), { bandAssist = it })
@@ -328,7 +309,7 @@ fun ExercisePickerDialog(
     var creating by rememberSaveable { mutableStateOf(false) }
 
     var toolKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val tools = remember(exercises) { ToolFilter.available(exercises) }
+    val tools = availableTools(exercises)
     val tool = tools.firstOrNull { it.key == toolKey }
     val muscleNames = Muscle.entries.associateWith { muscleName(it) }
     val filtered = remember(exercises, query, tool, muscleNames) {

@@ -71,6 +71,7 @@ import com.sonnik.topower.data.Repository
 import com.sonnik.topower.data.SetEntity
 import com.sonnik.topower.data.WorkoutEntity
 import com.sonnik.topower.data.WorkoutExerciseFull
+import com.sonnik.topower.data.setEquipment
 import com.sonnik.topower.data.toSeries
 import com.sonnik.topower.domain.SetRecord
 import com.sonnik.topower.domain.formatNumber
@@ -437,9 +438,7 @@ private fun WorkoutContent(
             isNew = state.set == null,
             prefill = prefill,
             bodyWeight = workout.bodyWeight,
-            equipment = allEquipment.filter {
-                !it.archived && it.type == state.item.exercise.equipmentType
-            },
+            equipment = state.item.exercise.setEquipment(allEquipment),
             onSave = { values ->
                 val base = state.set ?: SetEntity(workoutExerciseId = state.item.item.id, position = -1)
                 val exercise = state.item.exercise

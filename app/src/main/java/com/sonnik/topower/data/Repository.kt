@@ -115,17 +115,23 @@ class Repository(
             if (added.isNotEmpty()) dao.insertExercises(added)
             settings.exercisePack = 4
         }
-        // Набор 5 (1.64). Учитываем оба языка, названия на тренажёрах и архив.
-        // Сохраняем ID, историю и настройки уже добавленных упражнений.
-        if (settings.exercisePack < 5) {
+        // Учитываем оба языка, названия на тренажёрах и архив. Сохраняем ID и историю.
+        if (settings.exercisePack < 6) {
             val existing = dao.allExercises().mapNotNull { standardExercise(it.name) }.toSet()
-            val added = EXERCISE_PACK_5.filterNot { it in existing }.map { it.toEntity(russian) }
+            val pack = if (settings.exercisePack < 5) EXERCISE_PACK_5 + EXERCISE_PACK_6 else EXERCISE_PACK_6
+            val added = pack.filterNot { it in existing }.map { it.toEntity(russian) }
             if (added.isNotEmpty()) dao.insertExercises(added)
-            settings.exercisePack = 5
+            settings.exercisePack = 6
         }
     }
 
     // ---- Инвентарь ----
+
+    /** Повторное нажатие или параллельное сохранение не создаёт дубликатов. */
+    suspend fun addGymEquipment(selected: List<GymItem>) = db.withTransaction {
+        val missing = missingGymItems(dao.allEquipment()).intersect(selected.toSet())
+        if (missing.isNotEmpty()) dao.insertEquipment(missing.map { it.toEntity() })
+    }
 
     suspend fun saveEquipment(item: EquipmentEntity) {
         dao.upsertEquipment(item.copy(name = item.name.trim(), updatedAt = now()))

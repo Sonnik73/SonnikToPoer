@@ -1,5 +1,10 @@
 # What's new in SonnikToPower
 
+## 1.65
+- Open My gym in Inventory to select equipment, including a 16 kg kettlebell and 5, 10 and 20 kg bags. Enter barbell, plate and dumbbell weights per set
+- 32 new exercises include technique cues and rep ranges. Filter by My gym to see exercises for your equipment
+- Choose a rope, straight bar or curved bar for high pulley exercises. Each set saves the attachment and the weight
+
 ## 1.64
 - 60 new gym exercises include technique cues, target muscles and rep ranges
 - Filter by machines, cables, Smith machine or assisted machine while building a workout. Search by familiar gym names in English or Russian

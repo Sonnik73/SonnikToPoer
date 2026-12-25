@@ -329,5 +329,8 @@ fun formatSet(
     }
     set.durationSec?.let { parts += formatDuration(it) }
     set.distanceKm?.let { parts += stringResource(R.string.fmt_km, formatNumber(it)) }
+    set.equipmentId?.let { equipment[it] }?.takeIf { it.equipmentType.isHandle }?.let {
+        parts += equipmentName(it)
+    }
     return parts.joinToString(" · ")
 }

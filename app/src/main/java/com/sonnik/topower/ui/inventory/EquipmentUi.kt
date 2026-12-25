@@ -3,10 +3,22 @@ package com.sonnik.topower.ui.inventory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -44,9 +56,55 @@ fun equipmentTypeLabel(type: EquipmentType, plural: Boolean = false): String = s
         EquipmentType.CABLE -> if (plural) R.string.eq_cable_plural else R.string.eq_cable
         EquipmentType.SMITH -> R.string.eq_smith
         EquipmentType.ASSISTED -> R.string.eq_assisted
+        EquipmentType.SANDBAG -> if (plural) R.string.eq_sandbag_plural else R.string.eq_sandbag
+        EquipmentType.PLATE -> if (plural) R.string.eq_plate_plural else R.string.eq_plate
+        EquipmentType.HIGH_PULLEY -> R.string.eq_high_pulley
+        EquipmentType.ROPE -> R.string.eq_rope
+        EquipmentType.STRAIGHT_HANDLE -> R.string.eq_straight_handle
+        EquipmentType.CURVED_HANDLE -> R.string.eq_curved_handle
+        EquipmentType.PULL_UP_BAR -> R.string.eq_pull_up_bar
+        EquipmentType.DIP_BARS -> R.string.eq_dip_bars
+        EquipmentType.AB_STATION -> R.string.eq_ab_station
+        EquipmentType.BENCH -> R.string.eq_bench
         EquipmentType.OTHER -> if (plural) R.string.eq_other_plural else R.string.eq_other
     }
 )
+
+@Composable
+internal fun EquipmentPicker(
+    selected: EquipmentType?,
+    inventoryOnly: Boolean,
+    onSelect: (EquipmentType?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Text(
+        stringResource(if (inventoryOnly) R.string.equipment_type else R.string.exercise_equipment),
+        style = MaterialTheme.typography.titleSmall,
+    )
+    Box {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                selected?.let { equipmentTypeLabel(it) } ?: stringResource(R.string.equipment_none),
+                modifier = Modifier.weight(1f),
+            )
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (!inventoryOnly) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.equipment_none)) },
+                    onClick = { expanded = false; onSelect(null) },
+                )
+            }
+            EquipmentType.entries.filter { !inventoryOnly || it.usesInventory }.forEach { type ->
+                DropdownMenuItem(
+                    text = { Text(equipmentTypeLabel(type)) },
+                    onClick = { expanded = false; onSelect(type) },
+                )
+            }
+        }
+    }
+}
 
 @Composable
 fun rangeKg(min: Double, max: Double): String =
@@ -77,6 +135,7 @@ fun equipmentName(item: EquipmentEntity): String = when {
 @Composable
 fun equipmentChipLabel(item: EquipmentEntity): String = when {
     item.equipmentType.isBand -> equipmentName(item) + " " + equipmentLoad(item)
+    item.weight == null -> equipmentName(item)
     item.name.isNotBlank() -> item.name + " · " + equipmentLoad(item)
     else -> equipmentLoad(item)
 }

@@ -42,7 +42,7 @@ class ExerciseFilterTest {
 
     @Test fun availableToolsComeFromExercises() {
         assertEquals(
-            listOf(ToolFilter.BODYWEIGHT, ToolFilter(EquipmentType.DUMBBELL), ToolFilter(EquipmentType.BAND), ToolFilter(EquipmentType.WEIGHT_VEST)),
+            listOf(ToolFilter.BODYWEIGHT, ToolFilter(EquipmentType.DUMBBELL), ToolFilter(EquipmentType.BAND), ToolFilter(EquipmentType.WEIGHT_VEST), ToolFilter(EquipmentType.BENCH)),
             ToolFilter.available(all),
         )
     }

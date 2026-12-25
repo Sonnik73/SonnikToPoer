@@ -120,11 +120,10 @@ fun plateauSuggestions(exercise: ExerciseEntity, record: SetWithContext?, equipm
     val type = EquipmentType.of(exercise.equipmentType)
     val set = record?.set
     val weight = abs(set?.weight ?: 0.0)
-    val available = equipment.filter { !it.archived && it.type == exercise.equipmentType }
-
     if (type == EquipmentType.ASSISTED) {
         if (weight > 0.0) options += stringResource(R.string.suggest_less_help)
     } else if (type?.isBand == true) {
+        val available = equipment.filter { !it.archived && it.type == exercise.equipmentType }
         // Резина сопротивляется — нужна туже; помогает — нужна слабее.
         val next = if (exercise.bandAssist) {
             available.filter { (it.maxResistance ?: 0.0) < weight }.maxByOrNull { it.maxResistance ?: 0.0 }
@@ -133,11 +132,12 @@ fun plateauSuggestions(exercise: ExerciseEntity, record: SetWithContext?, equipm
         }
         next?.let { options += stringResource(R.string.suggest_item, equipmentChipLabel(it)) }
     } else if (exercise.trackWeight || type != null) {
-        val next = available.filter { (it.weight ?: 0.0) > weight }.minByOrNull { it.weight ?: 0.0 }
-        options += if (next != null) {
-            stringResource(R.string.suggest_item, equipmentChipLabel(next))
-        } else {
-            stringResource(R.string.suggest_plus_kg, formatNumber(2.5))
+        nextLoad(exercise, weight, equipment)?.let { (load, item) ->
+            options += if (item != null) {
+                stringResource(R.string.suggest_item, equipmentChipLabel(item))
+            } else {
+                stringResource(R.string.suggest_plus_kg, formatNumber(load - weight))
+            }
         }
     }
     if (exercise.trackReps) options += stringResource(R.string.suggest_plus_rep)

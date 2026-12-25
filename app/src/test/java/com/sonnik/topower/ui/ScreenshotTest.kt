@@ -51,6 +51,7 @@ import com.sonnik.topower.domain.ReleaseInfo
 import com.sonnik.topower.data.EquipmentEntity
 import com.sonnik.topower.data.ExerciseEntity
 import com.sonnik.topower.data.EXERCISE_PACK_5
+import com.sonnik.topower.data.GYM_ITEMS
 import com.sonnik.topower.data.MeasurementPart
 import com.sonnik.topower.data.Repository
 import com.sonnik.topower.data.SetEntity
@@ -148,7 +149,7 @@ class ScreenshotTest {
         tab("Exercises")
         waitText("Тренажёры")
         click("Тренажёры")
-        shoot("67-gym-machines") { waitText("Найдено: 30 из 143") }
+        shoot("67-gym-machines") { waitText("Найдено: 30 из 175") }
         compose.onNode(hasSetTextAction()).performTextInput("leg press")
         waitText("Жим ногами в тренажёре")
         shoot("68-gym-search") { waitText("Жим одной ногой в тренажёре") }
@@ -205,6 +206,95 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Подход").onLast().performScrollTo().performClick()
         waitText("Рабочий вес: 60 кг")
         click("Отмена")
+    }
+
+    @Test fun firstLaunchGymInventory() {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        waitText("Позже")
+        click("Позже")
+        tab("Inventory")
+        waitText(compose.activity.getString(R.string.no_equipment))
+        compose.onNodeWithText("Мой зал").assertIsEnabled().performClick()
+        shoot("71-local-gym") { waitText("Добавить (15)") }
+        click("Гиря · 16 кг")
+        waitText("Добавить (14)")
+        click("Гиря · 16 кг")
+        compose.onNodeWithText("Добавить (15)").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(10_000) { inBackground { app.repository.dao.allEquipment().size == 15 } }
+        waitText("Мешки с ручками")
+        shoot("72-gym-inventory") { waitText("16 кг") }
+        tab("Exercises")
+        val gym = hasText("Мой зал") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
+        compose.onNode(gym).assertIsDisplayed().performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("мешок")
+        shoot("73-gym-bag") { waitText("Найдено: 6 из 175") }
+        compose.onNode(gym).assertIsSelected()
+    }
+
+    @Test fun firstLaunchGymManualAndFixedWeights() {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        val dao = app.repository.dao
+        waitText("Позже")
+        click("Позже")
+        tab("Inventory")
+        waitText(compose.activity.getString(R.string.no_equipment))
+        fun addItem() = compose.onAllNodesWithContentDescription("Новый предмет")[0].performClick()
+        addItem()
+        waitText("Гантель")
+        shoot("75-gym-manual") { waitText(compose.activity.getString(R.string.manual_load_hint)) }
+        click("Сохранить")
+        waitText("Вес в подходе")
+        assertEquals(null, inBackground { dao.allEquipment().single().weight })
+        addItem()
+        waitText("Гантель")
+        click("Гантель")
+        waitText("Мешок с ручками")
+        compose.onNodeWithText("Мешок с ручками").performScrollTo().performClick()
+        click("Сохранить")
+        waitText(compose.activity.getString(R.string.weight_required))
+        compose.onNode(hasSetTextAction() and hasText("Вес, кг")).performTextReplacement("10")
+        click("Сохранить")
+        waitText("Мешки с ручками")
+        assertEquals(10.0, inBackground { dao.allEquipment().single { it.type == "SANDBAG" }.weight!! }, 1e-9)
+    }
+
+    @Test fun firstLaunchGymAttachmentAndWeight() {
+        val app = ApplicationProvider.getApplicationContext<SonnikApp>()
+        shadowOf(app).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        waitText("Позже")
+        click("Позже")
+        inBackground { app.repository.addGymEquipment(GYM_ITEMS) }
+        click("Начать тренировку")
+        waitText("Добавить упражнение")
+        click("Добавить упражнение")
+        val pull = "Тяга верхнего блока к груди"
+        val handle = "Изогнутая рукоять"
+        waitText("Мой зал")
+        compose.onNode(hasText("Мой зал") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("кривой гриф")
+        waitText(pull)
+        click(pull)
+        compose.onNodeWithText("Добавить (1)").performSemanticsAction(SemanticsActions.OnClick)
+        waitText("Подход")
+        click("Подход")
+        waitText(handle)
+        compose.onNodeWithText("Канат с упорами").assertDoesNotExist()
+        click(handle)
+        val fields = compose.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
+        fields[0].performTextReplacement("10")
+        fields[1].performTextReplacement("32,5")
+        shoot("74-gym-handle") { compose.onNodeWithText(handle).assertIsSelected() }
+        click("Сохранить")
+        waitText("Отдых · $pull")
+        val saved = inBackground { app.repository.dao.allSets().single() }
+        assertEquals(32.5, saved.weight!!, 1e-9)
+        assertEquals("CURVED_HANDLE", inBackground {
+            app.repository.dao.allEquipment().single { it.id == saved.equipmentId }.type
+        })
+        waitText("· $handle", substring = true)
+        click("Подход")
+        waitText(handle)
+        compose.onNodeWithText(handle).assertIsSelected()
     }
 
     @Test fun firstLaunchTemplateAndResume() {

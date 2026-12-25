@@ -27,20 +27,23 @@ private const val WEIGHT_STEP = 2.5
  * Следующая нагрузка после [weight]: ближайший снаряд тяжелее из инвентаря (для резины-помощника —
  * слабее), без инвентаря — +[WEIGHT_STEP] кг. null — тяжелее нечем.
  */
-private fun nextLoad(exercise: ExerciseEntity, weight: Double, equipment: List<EquipmentEntity>): Pair<Double, EquipmentEntity?>? {
+internal fun nextLoad(exercise: ExerciseEntity, weight: Double, equipment: List<EquipmentEntity>): Pair<Double, EquipmentEntity?>? {
     val type = EquipmentType.of(exercise.equipmentType)
     val available = equipment.filter { !it.archived && it.type == exercise.equipmentType }
     val candidates = when {
         type == EquipmentType.ASSISTED ->
             return if (weight < 0.0) (weight + WEIGHT_STEP).coerceAtMost(0.0) to null else null
-        type?.usesInventory != true || (type == EquipmentType.BARBELL && available.isEmpty()) ->
+        type?.usesInventory != true || type.hasNoLoad || (type.allowsManualWeight && available.none { it.weight != null }) ->
             return (weight + WEIGHT_STEP) to null
         type.isBand -> available.mapNotNull { eq ->
             eq.maxResistance?.let { (if (exercise.bandAssist) -it else it) to eq }
         }
         else -> available.mapNotNull { eq -> eq.weight?.let { it to eq } }
     }
-    return candidates.filter { it.first > weight + 1e-9 }.minByOrNull { it.first }
+    val next = candidates.filter { it.first > weight + 1e-9 }.minByOrNull { it.first } ?: return null
+    // В наборе мешков шаг 5 → 10 → 20 кг. Большой скачок оставляем на выбор пользователя.
+    if (type == EquipmentType.SANDBAG && weight > 0 && next.first - weight > WEIGHT_STEP) return null
+    return next
 }
 
 /** Рассчитывает цель по рабочим подходам прошлой тренировки [previous]. */
@@ -65,7 +68,13 @@ fun targetFor(exercise: ExerciseEntity, previous: List<SetEntity>, equipment: Li
     val set = if (target.kind == TargetKind.MORE_LOAD) {
         val eq = loads[target.weight]
         when {
-            eq == null -> base.copy(weight = target.weight, equipmentId = null, equipment2Id = null, bandMin = null)
+            eq == null -> base.copy(
+                weight = target.weight,
+                equipmentId = equipment.find { it.id == base.equipmentId && !it.archived && it.weight == null &&
+                    !it.equipmentType.isBand }?.id,
+                equipment2Id = null,
+                bandMin = null,
+            )
             eq.equipmentType.isBand -> base.copy(
                 weight = target.weight,
                 equipmentId = eq.id,
