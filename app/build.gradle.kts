@@ -126,6 +126,8 @@ tasks.configureEach {
 
 // Зависший тест не должен держать сборку бесконечно.
 tasks.withType<Test>().configureEach {
+    // Загружаем Android для Robolectric с того же адреса Maven Central, что и Gradle.
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
     timeout.set(Duration.ofMinutes(8))
     testLogging {
         events("started", "passed", "skipped", "failed")
